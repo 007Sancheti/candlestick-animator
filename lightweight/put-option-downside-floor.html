@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Put option: profit if market falls, capped loss</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Put option = market goes down, downside capped from day one.
+// Mirror of the call clip: a hard RED cap line (MAXIMUM LOSS = PREMIUM PAID) with a
+// bold GREEN arrow soaring DOWN from it (PROFIT IF MARKET FALLS). White bg, no chrome.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#34A260',greenBright:'#16C079',greenT:'rgba(52,162,96,0.10)',
+         red:'#F03A68',redT:'rgba(240,58,104,0.10)',dark:'#131722',sub:'#787b86'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3),
+      A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||30;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+52,h=sz+30;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,15);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+// crisp tapered arrow: filled polygon from base O to tip T (shaft + distinct wings)
+function arrow(O,T,col,sw,hl,hw){
+  const dx=T[0]-O[0],dy=T[1]-O[1],len=Math.hypot(dx,dy)||1, ux=dx/len,uy=dy/len, px=-uy,py=ux;
+  hl=Math.min(hl,len*0.8); const nx=T[0]-ux*hl, ny=T[1]-uy*hl;
+  const P=(bx,by,s,w)=>[bx+px*w*s,by+py*w*s];
+  ctx.save();ctx.fillStyle=col;ctx.beginPath();
+  let q=P(O[0],O[1],1,sw/2);ctx.moveTo(q[0],q[1]);
+  q=P(nx,ny,1,sw/2);ctx.lineTo(q[0],q[1]);
+  q=P(nx,ny,1,hw/2);ctx.lineTo(q[0],q[1]);
+  ctx.lineTo(T[0],T[1]);
+  q=P(nx,ny,-1,hw/2);ctx.lineTo(q[0],q[1]);
+  q=P(nx,ny,-1,sw/2);ctx.lineTo(q[0],q[1]);
+  q=P(O[0],O[1],-1,sw/2);ctx.lineTo(q[0],q[1]);
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+
+// geometry — hard red cap up top, profit arrow soaring down
+const CY=470, FX0=150, FX1=930;            // cap line
+const O=[372,CY], TP=[742,902];            // arrow origin (on cap) -> tip
+
+const TOTAL_FRAMES=210;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+
+  // ── headline ──
+  const hA=A(n,4,20);
+  if(hA>0){ctx.save();ctx.globalAlpha=hA;
+    T('PUT OPTION = MARKET GOES DOWN',540,lerp(160,148,hA),50,C.dark,800);ctx.restore();}
+  const sA=A(n,18,18);
+  if(sA>0){ctx.save();ctx.globalAlpha=sA;
+    T('DOWNSIDE CAPPED FROM DAY ONE',540,lerp(222,212,sA),32,C.red,800);ctx.restore();}
+
+  // ── hard red cap line (drawn left -> right) ──
+  const fP=ease(A(n,30,42));
+  if(fP>0){ ctx.save();
+    const fx1=lerp(FX0,FX1,fP);
+    // faint capped-loss fill above the cap
+    ctx.fillStyle=C.redT;ctx.fillRect(FX0,CY,fx1-FX0,-120);
+    ctx.strokeStyle=C.red;ctx.lineWidth=13;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(FX0,CY);ctx.lineTo(fx1,CY);ctx.stroke();
+    // ceiling hatch — short diagonals above = solid cap
+    ctx.lineWidth=4;ctx.lineCap='butt';
+    for(let x=FX0+24;x<fx1-6;x+=58){ctx.beginPath();ctx.moveTo(x,CY-8);ctx.lineTo(x-26,CY-40);ctx.stroke();}
+    ctx.restore(); }
+  const flA=A(n,64,20);
+  if(flA>0){ctx.save();ctx.globalAlpha=flA;
+    pill('MAXIMUM LOSS = PREMIUM PAID',540,408,C.red,'#fff',30);ctx.restore();}
+
+  // ── green soaring-down arrow (profit if market falls) ──
+  const aP=ease(A(n,80,72));
+  if(aP>0){ const tip=[lerp(O[0],TP[0],aP),lerp(O[1],TP[1],aP)];
+    arrow(O,tip,C.green,22,70,86); }
+
+  // descending chevrons below the tip — implies "keeps falling = more profit"
+  if(aP>=1){ ctx.save();
+    for(let k=0;k<3;k++){ const ph=((n-152)/26 - k*0.5);
+      const t=ph-Math.floor(ph); if(ph<0) continue;
+      const cy=TP[1]+34+t*70, ca=(1-t)*0.9;
+      ctx.globalAlpha=ca;ctx.strokeStyle=C.greenBright;ctx.lineWidth=9;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(TP[0]-22,cy-18);ctx.lineTo(TP[0],cy);ctx.lineTo(TP[0]+22,cy-18);ctx.stroke(); }
+    ctx.restore(); }
+
+  // ── profit label ──
+  const uA=A(n,132,22);
+  if(uA>0){ctx.save();ctx.globalAlpha=uA;
+    T('PROFIT',788,824,44,C.green,800,'left');
+    T('IF MARKET',788,872,44,C.green,800,'left');
+    T('FALLS',788,920,44,C.green,800,'left');
+    ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script>
+</body>
+</html>

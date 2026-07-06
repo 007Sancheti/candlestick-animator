@@ -1,0 +1,23 @@
+{
+  "name": "glossary-charts",
+  "version": "1.0.0",
+  "description": "Share.market Glossary — branded candlestick chart segments rendered with Remotion. Collision-aware annotations, deterministic output, JPG-sequence or MP4.",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render Chart",
+    "render:seq": "remotion render Chart out/frames/frame-%04d.jpeg --sequence --image-format=jpeg --jpeg-quality=95",
+    "pattern": "remotion still Pattern",
+    "upgrade": "remotion upgrade"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.290",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "remotion": "4.0.290"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.0",
+    "playwright": "^1.61.1",
+    "typescript": "5.5.4"
+  }
+}

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Put option, the wheat-farmer analogy (animated)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Put option explained with the wheat-farmer hedge (pure canvas, frame-driven).
+// VO beats, one per scene (mirror of the call land-analogy):
+//  1 "wheat farmer, 100kg @ ₹300 = ₹30,000"          → field + ₹300/KG tag + TOTAL ₹30,000
+//  2 "worried prices will fall by harvest"            → red down arrow + "WORRIED PRICES FALL"
+//  3 "pay trader ₹1,000, he buys your crop at ₹300"   → coin slides farmer→trader, "LOCKED AT ₹300/KG"
+//  4 "prices crash to ₹200, he still buys at ₹300"    → tag drops to ₹200, green "TRADER LOCKED AT ₹300"
+//  5 "protected ₹10,000, minus ₹1,000 = ₹9,000"       → ₹10,000 − ₹1,000 = ₹9,000 SAVED (green)
+//  6 "if prices rise, sell in market, lose only 1,000"→ ₹1,000 / MAXIMUM LOSS FIXED (red)
+//  7 "that fee is premium, this is a Put option"      → PROTECTED PATH vs LOSS PATH bars + "A PUT OPTION"
+// A put protects against a FALL. No brand chrome. Brand palette only.
+
+const ctx = document.getElementById('c').getContext('2d');
+const FONT = "'Sora', -apple-system, sans-serif";
+const C = { bg:'#FFFFFF', wheat:'#E0A93B', wheatLite:'#F0C766', grain:'#C9882A',
+            soil:'#9C7A55', soilDark:'#7A5E40', green:'#16C079', greenDk:'#34A260',
+            red:'#F03A68', purple:'#7555CB', dark:'#131722', sub:'#787b86', gold:'#E8B23A' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+
+function T(str,x,y,size,color,w,a,b){ ctx.font=`${w||800} ${size}px ${FONT}`;
+  ctx.textAlign=a||'center'; ctx.textBaseline=b||'middle'; ctx.fillStyle=color; ctx.fillText(str,x,y); }
+function pill(str, cx, cy, bg, fg, size){ size=size||27; ctx.font=`800 ${size}px ${FONT}`;
+  const w=ctx.measureText(str).width+46, h=size+24;
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 14); ctx.fill();
+  ctx.fillStyle=fg||'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(str, cx, cy+1); }
+
+// ── icons ──
+function field(cx, cy, s, a){
+  ctx.save(); ctx.globalAlpha=a;
+  const d=s*0.30;
+  const t=[cx,cy-s*0.5], r=[cx+s,cy], b=[cx,cy+s*0.5], l=[cx-s,cy];
+  ctx.fillStyle=C.soilDark; ctx.beginPath(); ctx.moveTo(l[0],l[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(b[0],b[1]+d); ctx.lineTo(l[0],l[1]+d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.soil;     ctx.beginPath(); ctx.moveTo(r[0],r[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(b[0],b[1]+d); ctx.lineTo(r[0],r[1]+d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.wheat; ctx.beginPath(); ctx.moveTo(t[0],t[1]); ctx.lineTo(r[0],r[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(l[0],l[1]); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(t[0],t[1]); ctx.lineTo(r[0],r[1]); ctx.lineTo(cx,cy); ctx.lineTo(l[0],l[1]); ctx.closePath(); ctx.fill();
+  // wheat stalks (deterministic scatter on the top face)
+  const stalks=[[-0.30,-0.05],[-0.05,-0.18],[0.22,-0.06],[-0.42,0.12],[0.40,0.10],[0.05,0.16],[-0.16,0.04],[0.30,-0.20]];
+  for (const [u,v] of stalks){ const sx=cx+u*s, sy=cy+v*s*0.5;
+    ctx.strokeStyle=C.grain; ctx.lineWidth=5; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx,sy-40); ctx.stroke();
+    ctx.fillStyle=C.wheatLite; ctx.beginPath(); ctx.ellipse(sx,sy-48,8,16,0,0,7); ctx.fill(); }
+  ctx.restore();
+}
+function priceTag(cx, cy, label, a, bg, pop){
+  ctx.save(); ctx.globalAlpha=a; const sc=pop||1; ctx.translate(cx,cy); ctx.scale(sc,sc); ctx.translate(-cx,-cy);
+  ctx.font=`800 34px ${FONT}`; const w=ctx.measureText(label).width+58, h=64;
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 14); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx-w/2+22, cy, 7, 0, 7); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(label, cx+12, cy+1);
+  ctx.restore();
+}
+function person(cx, footY, label, color, a){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle=color;
+  ctx.beginPath(); ctx.arc(cx, footY-118, 30, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx-44, footY); ctx.quadraticCurveTo(cx, footY-104, cx+44, footY); ctx.closePath(); ctx.fill();
+  T(label, cx, footY+34, 24, C.sub, 700);
+  ctx.restore();
+}
+function coin(cx, cy, a){ const r=42;
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=C.gold; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,r-7,0,7); ctx.stroke();
+  T('₹', cx, cy+2, 40, '#fff', 800);
+  ctx.restore();
+}
+function arrowDown(cx, y1, y2, a, color){ ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=color; ctx.fillStyle=color;
+  ctx.lineWidth=10; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(cx,y1); ctx.lineTo(cx,y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,y2+4); ctx.lineTo(cx-26,y2-30); ctx.lineTo(cx+26,y2-30); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function bar(cx, baseY, w, h, color, a, topLabel, valLabel){
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(cx-w/2, baseY-h, w, h, 12); ctx.fill();
+  T(valLabel, cx, baseY-h-34, 38, color, 800);
+  T(topLabel, cx, baseY+40, 24, C.dark, 800);
+  ctx.restore();
+}
+
+// ── scene timeline (frames @30fps) ──
+const S1=100,S2=90,S3=135,S4=105,S5=165,S6=120,S7=135;
+const T1=0,T2=T1+S1,T3=T2+S2,T4=T3+S3,T5=T4+S4,T6=T5+S5,T7=T6+S6;
+const TOTAL_FRAMES=T7+S7;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+
+  // ── ACT A: the field world (scenes 1–4) ──
+  const pA = A(n,8,18) * (1 - A(n, T5-16, 26));
+  if (pA>0){
+    field(540, 470, 178, pA);
+    const crashed = n >= T4+30;
+    const tagBg = crashed ? C.red : C.dark;
+    const tagTxt = crashed ? '₹200 / KG' : '₹300 / KG';
+    const pop = 1 + 0.14*Math.max(0, 1 - Math.abs(n-(T4+30))/10);
+    priceTag(540, 200, tagTxt, A(n,22,16)*pA, tagBg, pop);
+    // S1 total-value pill (fades as the worry beat starts)
+    const valA = pA*(1-A(n,T2+18,14));
+    if (valA>0){ ctx.save(); ctx.globalAlpha=valA; pill('100 KILOS · TOTAL ₹30,000', 540, 760, C.dark, '#fff', 24); ctx.restore(); }
+  }
+
+  // S2 worry — prices may fall
+  const a2 = A(n,T2+8,14) * (1 - A(n,T3-6,12));
+  if (a2>0){ arrowDown(820, 330, 470, a2, C.red); pill('WORRIED PRICES FALL', 820, 300, C.red, '#fff', 24); }
+
+  // S3 pay the fee, lock the price
+  const a3 = A(n,T3+4,14) * (1 - A(n,T4-6,12));
+  if (a3>0){
+    person(330, 840, 'FARMER (YOU)', C.dark, a3);
+    person(760, 840, 'TRADER', C.purple, a3);
+    const tc = ease(A(n,T3+24,72));
+    const cxC = lerp(372, 716, tc), cyC = 720 - Math.sin(tc*Math.PI)*70;
+    coin(cxC, cyC, a3);
+    pill('₹1,000', cxC, cyC+64, C.gold, '#fff', 20);
+    const lockA = a3*A(n,T3+100,14);
+    if (lockA>0){ ctx.save(); ctx.globalAlpha=lockA; pill('LOCKED AT ₹300 / KG  🔒', 540, 320, C.dark, '#fff', 27); ctx.restore(); }
+  }
+
+  // S4 price crash — trader still bound at ₹300
+  const a4 = A(n,T4+34,16) * (1 - A(n,T5-12,14));
+  if (a4>0){ ctx.save(); ctx.globalAlpha=a4;
+    pill('TRADER STILL BUYS AT ₹300', 540, 320, C.green, '#fff', 27); ctx.restore(); }
+
+  // ── ACT B: payoff (scenes 5–7) ──
+  // S5 protection math
+  const a5 = A(n,T5+10,16) * (1 - A(n,T6-10,14));
+  if (a5>0){ ctx.save(); ctx.globalAlpha=a5;
+    pill('SOLD AT ₹300, NOT ₹200', 540, 250, C.dark, '#fff', 28);
+    T('₹10,000 − ₹1,000', 540, 470, 72, C.dark, 800);
+    T('=', 540, 580, 60, C.sub, 800);
+    T('₹9,000', 540, 700, 96, C.green, 800);
+    pill('SAVED', 540, 800, C.green, '#fff', 30);
+    ctx.restore(); }
+
+  // S6 loss path
+  const a6 = A(n,T6+8,16) * (1 - A(n,T7-10,14));
+  if (a6>0){ ctx.save(); ctx.globalAlpha=a6;
+    pill('IF PRICES RISE, SELL IN THE MARKET', 540, 250, C.dark, '#fff', 26);
+    T('You lose only the fee', 540, 450, 44, C.sub, 700);
+    T('₹1,000', 540, 580, 96, C.red, 800);
+    pill('MAXIMUM LOSS FIXED', 540, 690, C.red, '#fff', 30);
+    ctx.restore(); }
+
+  // S7 the reveal — two paths + definition
+  const a7 = A(n,T7+8,16);
+  if (a7>0){
+    const baseY=720, gH=ease(A(n,T7+18,26))*340, rH=ease(A(n,T7+18,26))*60;
+    bar(350, baseY, 150, gH, C.green, a7, 'PROTECTED PATH', '+₹9,000');
+    bar(730, baseY, 150, rH, C.red,   a7, 'LOSS PATH',      '−₹1,000');
+    ctx.save(); ctx.globalAlpha=a7;
+    pill('THE ₹1,000 FEE  =  PREMIUM', 540, 180, C.dark, '#fff', 27*A(n,T7+34,14));
+    pill('THIS AGREEMENT IS A PUT OPTION', 540, 880, C.purple, '#fff', 30*A(n,T7+58,16));
+    ctx.restore();
+  }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

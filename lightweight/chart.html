@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Lightweight Charts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<!-- TradingView Lightweight Charts v5 (standalone, production) -->
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root { --ink:#1a1a2e; --sub:#787b86; }
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1280px; height:960px; position:relative; }
+  #chart { width:1280px; height:960px; }
+  #legend {
+    position:absolute; left:16px; top:14px; z-index:5; font-family:'Sora',sans-serif;
+    font-size:14px; line-height:1.5; color:var(--ink); pointer-events:none;
+  }
+  #legend .t { font-size:20px; font-weight:800; margin-bottom:4px; }
+  #legend .r { font-weight:700; }
+  #brand { position:absolute; right:18px; top:14px; z-index:5; text-align:right; font-family:'Sora',sans-serif; }
+  #brand .a { font-size:18px; font-weight:800; color:#7555CB; }
+  #brand .b { font-size:11px; font-weight:600; color:var(--sub); letter-spacing:.5px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <div id="legend"></div>
+  <div id="brand"><div class="a">share●market</div><div class="b">A PhonePe Product</div></div>
+</div>
+<script>
+// ── brand palette (matches src/brand/tokens.ts) ─────────────────────────────
+const C = {
+  bull:'#34A260', bear:'#F03A68', ma:'#FF945B', ema:'#7555CB',
+  band:'#5B8FFF', rsi:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', ink:'#1a1a2e',
+};
+
+// ── deterministic data (seeded LCG → same chart every run) ──────────────────
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+function genData(n, seed){
+  const rand=lcg(seed); const out=[]; let p=480;
+  const start=Date.UTC(2024,0,1);
+  for(let i=0;i<n;i++){
+    const trend = 6*Math.sin(i/26) + 3*Math.sin(i/9);   // slow swings + chop
+    const vol = 3.4;
+    const o=p;
+    const c=o + (rand()-0.5)*vol + trend*0.12;
+    const h=Math.max(o,c)+rand()*vol*0.9;
+    const l=Math.min(o,c)-rand()*vol*0.9;
+    const d=new Date(start + i*86400000).toISOString().slice(0,10);
+    const up=c>=o;
+    out.push({ time:d, open:+o.toFixed(2), high:+h.toFixed(2), low:+l.toFixed(2), close:+c.toFixed(2),
+               volume:Math.round(60+rand()*80+(Math.abs(c-o))*6), up });
+    p=c;
+  }
+  return out;
+}
+
+// ── indicator math ──────────────────────────────────────────────────────────
+const closes = d => d.map(x=>x.close);
+function sma(v,p){ const o=[]; let s=0; for(let i=0;i<v.length;i++){ s+=v[i]; if(i>=p)s-=v[i-p]; o.push(i>=p-1?s/p:null);} return o; }
+function ema(v,p){ const o=[]; const k=2/(p+1); let e=null; for(let i=0;i<v.length;i++){ e = e==null?v[i]:v[i]*k+e*(1-k); o.push(i>=p-1?e:null);} return o; }
+function boll(v,p,m){ const mid=sma(v,p); const up=[],lo=[]; for(let i=0;i<v.length;i++){ if(mid[i]==null){up.push(null);lo.push(null);continue;} let s=0; for(let k=i-p+1;k<=i;k++)s+=(v[k]-mid[i])**2; const sd=Math.sqrt(s/p); up.push(mid[i]+m*sd); lo.push(mid[i]-m*sd);} return {mid,up,lo}; }
+function rsi(v,p){ const o=v.map(()=>null); if(v.length<=p)return o; let g=0,l=0; for(let i=1;i<=p;i++){const d=v[i]-v[i-1]; d>=0?g+=d:l-=d;} let ag=g/p,al=l/p; o[p]=al===0?100:100-100/(1+ag/al); for(let i=p+1;i<v.length;i++){const d=v[i]-v[i-1]; const gg=d>0?d:0, ll=d<0?-d:0; ag=(ag*(p-1)+gg)/p; al=(al*(p-1)+ll)/p; o[i]=al===0?100:100-100/(1+ag/al);} return o; }
+const pair = (d,arr) => d.map((x,i)=>arr[i]==null?null:({time:x.time,value:+arr[i].toFixed(2)})).filter(Boolean);
+
+// ── build ─────────────────────────────────────────────────────────────────────
+const data = genData(180, 7);
+const v = closes(data);
+const smaV = sma(v,20), emaV = ema(v,50), bb = boll(v,20,2), rsiV = rsi(v,14);
+
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1280, height:960,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)' },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:true, secondsVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+
+// candlestick (pane 0)
+const candle = chart.addSeries(LWC.CandlestickSeries, {
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear,
+});
+candle.setData(data.map(d=>({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close})));
+
+// Bollinger Bands (pane 0)
+const bbUp = chart.addSeries(LWC.LineSeries,{ color:C.band, lineWidth:1, priceLineVisible:false, lastValueVisible:false });
+const bbLo = chart.addSeries(LWC.LineSeries,{ color:C.band, lineWidth:1, priceLineVisible:false, lastValueVisible:false });
+const bbMid= chart.addSeries(LWC.LineSeries,{ color:C.band, lineWidth:1, lineStyle:2, priceLineVisible:false, lastValueVisible:false });
+bbUp.setData(pair(data,bb.up)); bbLo.setData(pair(data,bb.lo)); bbMid.setData(pair(data,bb.mid));
+
+// Moving averages (pane 0)
+const maS = chart.addSeries(LWC.LineSeries,{ color:C.ma, lineWidth:2, priceLineVisible:false, lastValueVisible:false });
+maS.setData(pair(data,smaV));
+const emaS = chart.addSeries(LWC.LineSeries,{ color:C.ema, lineWidth:2, priceLineVisible:false, lastValueVisible:false });
+emaS.setData(pair(data,emaV));
+
+// Support / Resistance price lines on the candlestick series
+const hi = Math.max(...data.map(d=>d.high)), lo = Math.min(...data.map(d=>d.low));
+candle.createPriceLine({ price:+hi.toFixed(1), color:C.bear, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'Resistance' });
+candle.createPriceLine({ price:+lo.toFixed(1), color:C.bull, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'Support' });
+
+// Volume histogram (pane 1)
+const vol = chart.addSeries(LWC.HistogramSeries, { priceFormat:{ type:'volume' }, priceScaleId:'' }, 1);
+vol.setData(data.map(d=>({ time:d.time, value:d.volume, color: d.up ? 'rgba(52,162,96,0.5)':'rgba(240,58,104,0.5)' })));
+
+// RSI (pane 2) with 70/30 guides
+const rsiS = chart.addSeries(LWC.LineSeries, { color:C.rsi, lineWidth:2, priceLineVisible:false }, 2);
+rsiS.setData(pair(data,rsiV));
+rsiS.createPriceLine({ price:70, color:C.bear, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'70' });
+rsiS.createPriceLine({ price:30, color:C.bull, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'30' });
+
+// Series markers — a buy at the lowest low, a sell at the highest high
+if (LWC.createSeriesMarkers){
+  let li=0, hii=0; data.forEach((d,i)=>{ if(d.low<data[li].low)li=i; if(d.high>data[hii].high)hii=i; });
+  LWC.createSeriesMarkers(candle, [
+    { time:data[li].time, position:'belowBar', color:C.bull, shape:'arrowUp', text:'BUY' },
+    { time:data[hii].time, position:'aboveBar', color:C.bear, shape:'arrowDown', text:'SELL' },
+  ]);
+}
+
+// pane sizing: big price pane, slim volume + RSI
+try { const pn=chart.panes(); pn[0].setStretchFactor(2.4); pn[1]&&pn[1].setStretchFactor(1); pn[2]&&pn[2].setStretchFactor(1.15); } catch(e){}
+
+// watermark
+try { LWC.createTextWatermark(chart.panes()[0], { horzAlign:'center', vertAlign:'center',
+  lines:[{ text:'share●market', color:'rgba(117,85,203,0.10)', fontSize:64, fontStyle:'bold', fontFamily:'Sora' }] }); } catch(e){}
+
+chart.timeScale().fitContent();
+
+// static legend (last bar values)
+const last = data[data.length-1];
+const lastN = a => { for(let i=a.length-1;i>=0;i--) if(a[i]!=null) return a[i].toFixed(1); return '—'; };
+document.getElementById('legend').innerHTML =
+  `<div class="t">NIFTY · 1D</div>` +
+  `<div class="r" style="color:${last.up?C.bull:C.bear}">O ${last.open} H ${last.high} L ${last.low} C ${last.close}</div>` +
+  `<div class="r" style="color:${C.ma}">MA 20 &nbsp; ${lastN(smaV)}</div>` +
+  `<div class="r" style="color:${C.ema}">EMA 50 &nbsp; ${lastN(emaV)}</div>` +
+  `<div class="r" style="color:${C.band}">BB 20,2</div>` +
+  `<div class="r" style="color:${C.rsi}">RSI 14 &nbsp; ${lastN(rsiV)}</div>`;
+
+window.__chartReady = true;
+</script>
+</body>
+</html>

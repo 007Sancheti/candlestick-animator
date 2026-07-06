@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Premium splits into intrinsic + time value (brand)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#E9EDFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 2 — one whole PREMIUM bar BUILDS, then SPLITS: the bottom converts to Money Green
+// (INTRINSIC, the real part) anchored to ₹0; the top dims (time value, covered next).
+// Brand colours only. Sora.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#E9EDFF',green:'#34A260',purple:'#7555CB',space:'#2F1D59',white:'#E9EDFF',sub:'rgba(47,29,89,0.55)'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+
+const BX=330,BW=210,TOP=250,BOT=880, SPLIT=0.5, splitY=BOT-(BOT-TOP)*SPLIT;
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('INTRINSIC VALUE = WORTH IF EXERCISED NOW',540,80,C.space,C.white,24);ctx.restore();}
+
+  // ₹0 baseline
+  ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle='rgba(47,29,89,0.25)';ctx.lineWidth=3;ctx.setLineDash([7,6]);
+  ctx.beginPath();ctx.moveTo(180,BOT);ctx.lineTo(720,BOT);ctx.stroke();ctx.setLineDash([]);
+  T('₹0',180,BOT+26,22,C.sub,800,'left');ctx.restore();
+
+  // premium bar builds (Smart Purple)
+  const grow=ease(A(n,14,56)), curTop=lerp(BOT,TOP,grow);
+  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.purple;ctx.fillRect(BX,curTop,BW,BOT-curTop);ctx.restore();
+  // PREMIUM label (fades once built, before split)
+  const premA=A(n,40,14)*(1-A(n,95,16));
+  if(premA>0){ctx.save();ctx.globalAlpha=premA;pill('PREMIUM  ₹100',BX+BW/2,curTop-34,C.space,C.white,24);ctx.restore();}
+
+  // SPLIT
+  const splitA=A(n,90,20), litA=A(n,130,16);
+  if(splitA>0){
+    // bottom → Money Green (intrinsic)
+    ctx.save();ctx.globalAlpha=tA*splitA;ctx.fillStyle=C.green;ctx.fillRect(BX,splitY,BW,BOT-splitY);ctx.restore();
+    // top dims (overlay bg) — time value, covered later
+    ctx.save();ctx.globalAlpha=tA*splitA*0.55;ctx.fillStyle=C.bg;ctx.fillRect(BX,TOP,BW,splitY-TOP);ctx.restore();
+    // divider
+    ctx.save();ctx.globalAlpha=tA*splitA;ctx.strokeStyle=C.space;ctx.lineWidth=5;ctx.lineCap='round';
+    const half=(BW/2+30)*splitA;ctx.beginPath();ctx.moveTo(BX+BW/2-half,splitY);ctx.lineTo(BX+BW/2+half,splitY);ctx.stroke();ctx.restore();
+  }
+  // labels after split
+  if(litA>0){ctx.save();ctx.globalAlpha=litA;
+    T('INTRINSIC VALUE',600,(splitY+BOT)/2-18,40,C.green,800,'left');
+    T('Real, immediate worth — right now',600,(splitY+BOT)/2+28,25,C.sub,700,'left');ctx.restore();}
+  const tvA=A(n,170,16);
+  if(tvA>0){ctx.save();ctx.globalAlpha=tvA;T('TIME VALUE',600,(TOP+splitY)/2,28,C.purple,800,'left');T('(the other part — next)',600,(TOP+splitY)/2+30,21,C.sub,700,'left');ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

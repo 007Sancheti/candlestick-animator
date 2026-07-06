@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Cup & Handle Breakout (animated, Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  #cap { position:absolute; left:22px; bottom:18px; z-index:5; font-family:'Sora',sans-serif;
+         font-size:24px; font-weight:800; color:#34A260; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <div id="cap">CUP &amp; HANDLE &nbsp;·&nbsp; BREAKOUT ON 2× VOLUME = CONFIRMED</div>
+</div>
+<script>
+// Animated TradingView Lightweight Charts: candles reveal left→right, the live
+// one forms intrabar (tick by tick), volume grows with it, markers + breakout
+// emphasis appear at the end. Frame-driven (window.renderFrame) for clean MP4.
+
+const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68', grid:'rgba(0,0,0,0.06)', sub:'#787b86' };
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rand = lcg(11);
+
+// ── same cup & handle dataset as the static example ──
+const R = 500, LIP = 5, CUP = 42, HANDLE = 14, BREAK = 8;
+const centers = [];
+for (let i=0;i<LIP;i++) centers.push(R - i*0.7);
+for (let k=0;k<CUP;k++){ const t=k/(CUP-1); centers.push(R - 62*Math.sin(Math.PI*t)); }
+for (let k=0;k<HANDLE;k++){ const f=k/(HANDLE-1); centers.push(R - (6 + 11*f)); }
+for (let k=0;k<BREAK;k++){ const f=k/(BREAK-1); centers.push((R-17) + f*f*68); }
+
+const start = Date.UTC(2024,0,1);
+const data = [];
+let prevC = centers[0];
+const N = centers.length, LAST = N-1;
+const cupTrough = LIP + Math.floor(CUP/2);
+const handleMid = LIP + CUP + Math.floor(HANDLE/2);
+const P1 = LIP + CUP + HANDLE;   // index where the breakout phase begins
+
+for (let i=0;i<N;i++){
+  const cen = centers[i];
+  const c = +(cen + (rand()-0.5)*2.6).toFixed(2);
+  const o = +(prevC + (rand()-0.5)*1.4).toFixed(2);
+  const h = +(Math.max(o,c) + rand()*2.4 + 0.4).toFixed(2);
+  const l = +(Math.min(o,c) - rand()*2.4 - 0.4).toFixed(2);
+  const up = c >= o;
+  let vol;
+  if (i < LIP) vol = 40 + rand()*8;
+  else if (i < LIP+CUP){ const t=(i-LIP)/(CUP-1); vol = 34 - 13*Math.sin(Math.PI*t) + rand()*6; }
+  else if (i < P1) vol = 19 + rand()*6;
+  else { const f=(i-P1)/(BREAK-1); vol = 38 + f*40 + rand()*6; }
+  const time = new Date(start + i*86400000).toISOString().slice(0,10);
+  data.push({ time, open:o, high:h, low:l, close:c, volume:Math.round(vol), up });
+  prevC = c;
+}
+const avgVol = Math.round(data.slice(0, LAST).reduce((s,d)=>s+d.volume,0) / LAST);
+data[LAST].volume = Math.round(avgVol * 2.2);
+
+// fixed scales so axes don't jump while candles reveal
+const minP = Math.min(...data.map(d=>d.low), R) - 8;
+const maxP = Math.max(...data.map(d=>d.high), R) + 10;
+const maxVol = Math.max(...data.map(d=>d.volume)) * 1.12;
+
+// intrabar tick path per candle (seeded)
+function buildTickPath(c) {
+  const open=c.open, close=c.close, high=c.high, low=c.low, isUp=close>=open;
+  const upRoom=Math.max(high-open,0.3), downRoom=Math.max(open-low,0.3);
+  const pts=[open]; let p=open;
+  const legs = isUp ? [[downRoom,-0.5,10],[upRoom,0.7,16],[high,1,8],[close,1,10]]
+                    : [[upRoom,0.5,10],[downRoom,-0.7,16],[low,1,8],[close,1,10]];
+  // simple organic walk toward close with excursions to high/low
+  const dip = isUp ? open-downRoom*(0.5+rand()*0.3) : open+upRoom*(0.5+rand()*0.3);
+  for(let i=0;i<10;i++){ p+=(dip-p)*0.16+(rand()-0.5)*((isUp?downRoom:upRoom)*0.10); p=Math.max(low,Math.min(high,p)); pts.push(p); }
+  const ext = isUp ? high : low;
+  for(let i=0;i<10;i++){ p+=(ext-p)*0.10+(rand()-0.5)*((isUp?upRoom:downRoom)*0.10); p=Math.max(low,Math.min(high,p)); pts.push(p); }
+  for(let i=0;i<12;i++){ p+=(close-p)*0.16+(rand()-0.5)*(Math.abs(close-open)*0.12+0.2); p=Math.max(low,Math.min(high,p)); pts.push(p); }
+  pts.push(close); return pts;
+}
+const tickPaths = data.map(buildTickPath);
+
+// ── chart ──
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)' },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+const candle = chart.addSeries(LWC.CandlestickSeries, {
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear,
+  autoscaleInfoProvider: () => ({ priceRange:{ minValue:minP, maxValue:maxP } }),
+});
+candle.createPriceLine({ price:R, color:C.bear, lineWidth:2, lineStyle:2, axisLabelVisible:true, title:'Resistance' });
+
+const vol = chart.addSeries(LWC.HistogramSeries, {
+  priceFormat:{ type:'volume' }, priceScaleId:'',
+  autoscaleInfoProvider: () => ({ priceRange:{ minValue:0, maxValue:maxVol } }),
+}, 1);
+vol.createPriceLine({ price:avgVol, color:C.sub, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'20-day avg' });
+
+const markers = LWC.createSeriesMarkers ? LWC.createSeriesMarkers(candle, []) : { setMarkers(){} };
+try { const pn=chart.panes(); pn[0].setStretchFactor(3.4); pn[1] && pn[1].setStretchFactor(1); } catch(e){}
+
+const allTimes = data.map(d => d.time);
+// establish a stable time scale up front using whitespace for every slot
+candle.setData(allTimes.map(time => ({ time })));
+vol.setData(allTimes.map(time => ({ time })));
+chart.timeScale().fitContent();
+
+// ── frame timeline ──
+const B_CUP = 2, B_BREAK = 5, B_LAST = 14, END = 60;
+const segs = [];
+for (let i=0;i<N;i++){
+  const len = i < P1 ? B_CUP : (i < LAST ? B_BREAK : B_LAST);
+  segs.push({ c:i, len });
+}
+segs.push({ end:true, len:END });
+let acc=0; for (const s of segs){ s.start=acc; acc+=s.len; }
+const TOTAL_FRAMES = acc;
+
+function markerList(maxRevealed, breakoutDone) {
+  const m = [];
+  if (maxRevealed >= cupTrough) m.push({ time:data[cupTrough].time, position:'belowBar', color:C.sub, shape:'circle', text:'CUP' });
+  if (maxRevealed >= handleMid) m.push({ time:data[handleMid].time, position:'aboveBar', color:C.sub, shape:'circle', text:'HANDLE' });
+  if (breakoutDone)            m.push({ time:data[LAST].time, position:'belowBar', color:C.bull, shape:'arrowUp', text:'BREAKOUT' });
+  return m;
+}
+
+function renderFrame(n) {
+  n = ((n % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+  let seg = segs[segs.length-1];
+  for (const s of segs){ if (n >= s.start && n < s.start + s.len) { seg = s; break; } }
+  const isEnd = !!seg.end;
+  const liveIdx = isEnd ? -1 : seg.c;
+  const fullTo = isEnd ? N-1 : seg.c - 1;          // candles fully drawn
+  const frac = isEnd ? 1 : (n - seg.start + 1) / seg.len;
+
+  const cArr = [], vArr = [];
+  for (let j=0;j<N;j++){
+    if (j <= fullTo) {
+      const d = data[j];
+      cArr.push({ time:d.time, open:d.open, high:d.high, low:d.low, close:d.close });
+      vArr.push({ time:d.time, value:d.volume, color: j===LAST ? C.bullBright : (d.up ? 'rgba(52,162,96,0.5)':'rgba(240,58,104,0.5)') });
+    } else if (j === liveIdx) {
+      const d = data[j], path = tickPaths[j];
+      const ti = Math.max(0, Math.min(path.length-1, Math.floor(frac*(path.length-1))));
+      const slice = path.slice(0, ti+1);
+      const cur = slice[slice.length-1];
+      const hi = Math.max(d.open, ...slice), lo = Math.min(d.open, ...slice);
+      cArr.push({ time:d.time, open:d.open, high:+hi.toFixed(2), low:+lo.toFixed(2), close:+cur.toFixed(2) });
+      const up = cur >= d.open;
+      vArr.push({ time:d.time, value:Math.max(1, Math.round(d.volume*frac)), color: j===LAST ? C.bullBright : (up ? 'rgba(52,162,96,0.5)':'rgba(240,58,104,0.5)') });
+    } else {
+      cArr.push({ time:data[j].time });   // whitespace keeps the slot
+      vArr.push({ time:data[j].time });
+    }
+  }
+  candle.setData(cArr);
+  vol.setData(vArr);
+  chart.timeScale().fitContent();   // N slots constant → stable full-width layout every frame
+  const maxRev = isEnd ? N-1 : Math.max(fullTo, liveIdx);
+  markers.setMarkers(markerList(maxRev, isEnd));
+}
+
+window.renderFrame = renderFrame;
+window.TOTAL_FRAMES = TOTAL_FRAMES;
+
+const STILL = /[?&]still/.test(location.search);
+const CAPTURE = /[?&]capture/.test(location.search);   // frame-exact capture owns renderFrame
+let raf0 = null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady = true;
+});
+setTimeout(()=>{ window.__chartReady = true; }, 80);
+</script>
+</body>
+</html>

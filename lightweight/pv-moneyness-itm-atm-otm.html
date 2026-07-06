@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Moneyness: ITM / ATM / OTM vs spot (candles)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}
+  #wrap{width:1080px;height:1080px;position:relative}
+  #chart{width:1080px;height:1080px}
+  #ov{position:absolute;left:0;top:0;width:1080px;height:1080px;z-index:5;pointer-events:none}
+</style>
+</head><body>
+<div id="wrap"><div id="chart"></div><canvas id="ov" width="1080" height="1080"></canvas></div>
+<script>
+// Moneyness — how a STRIKE compares to the current SPOT. Real LWC candles form, the
+// SPOT line locks at the last close, then three strike levels reveal in order (the VO's
+// "ITM, ATM, OTM"): ITM strike BELOW spot, ATM strike = spot, OTM strike ABOVE spot —
+// shown for a CALL. Frame-driven (renderFrame / TOTAL_FRAMES) + mp4.sh.
+// ANNOTATED cut. Clean plate = pv-moneyness-itm-atm-otm-clean.html (ANNOT=false).
+const ANNOT = true;
+const C={up:'#34A260',down:'#F03A68',purple:'#7555CB',space:'#2F1D59',white:'#FFFFFF',
+         sub:'#787b86',grid:'rgba(47,29,89,0.06)'};
+const FONT="'Sora',-apple-system,sans-serif";
+function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
+const genR=lcg(21);
+const A=(n,t,d)=>Math.max(0,Math.min(1,(n-t)/d)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// ── model: mild uptrend ending exactly at SPOT (illustrative Nifty) ──
+const N=20, SPOT=24300, t0=Date.UTC(2024,0,1);
+const ITM=24150, ATM=SPOT, OTM=24450;           // call strikes: ITM<spot, ATM=spot, OTM>spot
+const price=[]; let pc=24030;
+for(let i=0;i<N;i++){ const drift=14, o=pc, c=o+drift+(genR()-0.5)*70;
+  const hi=Math.max(o,c)+10+genR()*40, lo=Math.min(o,c)-10-genR()*40;
+  price.push({time:new Date(t0+i*86400000).toISOString().slice(0,10),open:o,close:c,high:hi,low:lo}); pc=c; }
+price[N-1].close=SPOT; price[N-1].high=Math.max(price[N-1].high,SPOT+12); price[N-1].low=Math.min(price[N-1].low,price[N-1].open-12);
+price.forEach(d=>{d.open=Math.round(d.open);d.close=Math.round(d.close);d.high=Math.round(d.high);d.low=Math.round(d.low);});
+const LAST=N-1, minP=23900, maxP=24650;
+function buildTickPath(c){const isUp=c.close>=c.open, a=isUp?c.low:c.high, b=isUp?c.high:c.low, pts=[c.open];
+  for(let i=1;i<=8;i++) pts.push(clamp(c.open+(a-c.open)*(i/8),c.low,c.high));
+  for(let i=1;i<=8;i++) pts.push(clamp(a+(b-a)*(i/8),c.low,c.high));
+  for(let i=1;i<=10;i++) pts.push(clamp(b+(c.close-b)*(i/10),c.low,c.high));
+  return pts;}
+const tickPaths=price.map(buildTickPath);
+
+const LWC=LightweightCharts;
+const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
+  layout:{background:{color:C.white},textColor:C.sub,fontFamily:'Sora, sans-serif',attributionLogo:false},
+  grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
+  rightPriceScale:{borderColor:'rgba(47,29,89,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
+  wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
+  autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})});
+candle.priceScale().applyOptions({scaleMargins:{top:0.17,bottom:0.10}});
+candle.setData(price.map(d=>({time:d.time})));
+const VR={from:-0.7,to:N-0.3};
+chart.timeScale().setVisibleLogicalRange(VR);
+
+const ov=document.getElementById('ov').getContext('2d');
+function T(s,x,y,sz,col,w,a,b){ov.font=`${w||800} ${sz}px ${FONT}`;ov.textAlign=a||'center';ov.textBaseline=b||'middle';ov.fillStyle=col;ov.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ov.font=`800 ${sz}px ${FONT}`;const w=ov.measureText(s).width+40,h=sz+20;ov.fillStyle=bg;ov.beginPath();ov.roundRect(cx-w/2,cy-h/2,w,h,12);ov.fill();ov.fillStyle=fg||'#fff';ov.textAlign='center';ov.textBaseline='middle';ov.fillText(s,cx,cy+1);return w;}
+const yAt=v=>candle.priceToCoordinate(v);
+const LX=40, RX=1004;
+function level(v,col,alpha,dash){const y=yAt(v);if(y==null)return null;ov.save();ov.globalAlpha=alpha;
+  ov.strokeStyle=col;ov.lineWidth=3;if(dash)ov.setLineDash(dash);ov.beginPath();ov.moveTo(LX,y);ov.lineTo(RX,y);ov.stroke();ov.setLineDash([]);ov.restore();return y;}
+
+// ── timeline: candles form, then SPOT + ITM/ATM/OTM reveal in order, then hold ──
+const PER=14, segs=[]; for(let i=0;i<N;i++) segs.push({c:i,len:PER}); segs.push({end:true,len:255});
+let acc=0; for(const s of segs){s.start=acc;acc+=s.len;} const TOTAL_FRAMES=acc;
+const CEND=segs[LAST].start+PER;                 // candles done
+const T_SPOT=CEND+8, T_ITM=CEND+44, T_ATM=CEND+88, T_OTM=CEND+132, T_CAP=CEND+176;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  let seg=segs[segs.length-1]; for(const s of segs){ if(n>=s.start&&n<s.start+s.len){seg=s;break;} }
+  const isEnd=!!seg.end, liveIdx=isEnd?-1:seg.c, fullTo=isEnd?LAST:seg.c-1;
+  const frac=isEnd?1:(n-seg.start+1)/seg.len;
+
+  const cArr=[];
+  for(let j=0;j<N;j++){
+    if(j<=fullTo){const d=price[j];cArr.push({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close});}
+    else if(j===liveIdx){const d=price[j],p=tickPaths[j];const ti=Math.max(0,Math.min(p.length-1,Math.floor(frac*(p.length-1))));
+      const sl=p.slice(0,ti+1),cur=sl[sl.length-1];
+      cArr.push({time:d.time,open:d.open,high:Math.round(Math.max(d.open,...sl)),low:Math.round(Math.min(d.open,...sl)),close:Math.round(cur)});}
+    else cArr.push({time:price[j].time});
+  }
+  candle.setData(cArr);
+  chart.timeScale().setVisibleLogicalRange(VR);
+
+  ov.clearRect(0,0,1080,1080);
+
+  if(ANNOT){pill('MONEYNESS  =  STRIKE  vs  SPOT',540,60,C.space,C.white,26);
+    T('how a strike price compares to the current market price  ·  for a CALL',540,104,21,C.sub,700);}
+
+  const aS=A(n,T_SPOT,12), aI=A(n,T_ITM,12), aA=A(n,T_ATM,12), aO=A(n,T_OTM,12);
+  const spotY=yAt(SPOT);
+
+  // faint moneyness zones once spot is in (call: below spot = ITM, above = OTM)
+  if(spotY!=null){const top=yAt(maxP), bot=yAt(minP);
+    ov.save();ov.globalAlpha=0.06*aS;ov.fillStyle=C.down;ov.fillRect(LX,top,RX-LX,spotY-top);
+    ov.fillStyle=C.up;ov.fillRect(LX,spotY,RX-LX,bot-spotY);ov.restore();}
+
+  // strike levels (revealed in VO order: ITM, ATM, OTM)
+  if(aI>0){const y=level(ITM,C.up,aI,[8,6]); if(y!=null&&ANNOT){ov.save();ov.globalAlpha=aI;
+    pill('ITM  ·  strike below spot',RX-176,y,C.up,C.white,22);
+    T('₹'+ITM.toLocaleString('en-IN'),LX+8,y-16,20,C.up,800,'left','bottom');ov.restore();}}
+  if(aO>0){const y=level(OTM,C.down,aO,[8,6]); if(y!=null&&ANNOT){ov.save();ov.globalAlpha=aO;
+    pill('OTM  ·  strike above spot',RX-176,y,C.down,C.white,22);
+    T('₹'+OTM.toLocaleString('en-IN'),LX+8,y+16,20,C.down,800,'left','top');ov.restore();}}
+
+  // SPOT line (bold) + ATM sits on it
+  if(aS>0){const y=level(SPOT,C.space,aS,null); if(y!=null&&ANNOT){ov.save();ov.globalAlpha=aS;
+    ov.strokeStyle=C.space;ov.lineWidth=4;ov.beginPath();ov.moveTo(LX,y);ov.lineTo(RX,y);ov.stroke();
+    pill('SPOT  ₹'+SPOT.toLocaleString('en-IN'),LX+150,y,C.space,C.white,22);ov.restore();}}
+  if(aA>0){const y=yAt(ATM); if(y!=null&&ANNOT){ov.save();ov.globalAlpha=aA;
+    pill('ATM  ·  strike = spot',RX-340,y,C.purple,C.white,22);ov.restore();}}
+
+  if(ANNOT){const aC=A(n,T_CAP,14);if(aC>0){ov.save();ov.globalAlpha=aC;
+    pill('THREE STATES:  ITM   ·   ATM   ·   OTM',540,1024,C.space,C.white,25);ov.restore();}}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

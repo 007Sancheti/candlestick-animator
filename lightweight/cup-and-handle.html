@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Cup & Handle Breakout (Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<!-- TradingView Lightweight Charts v5 (standalone, production) -->
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  /* segment label — chart annotation, NOT brand chrome */
+  #cap { position:absolute; left:22px; bottom:18px; z-index:5; font-family:'Sora',sans-serif;
+         font-size:24px; font-weight:800; color:#34A260; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <div id="cap">CUP &amp; HANDLE &nbsp;·&nbsp; BREAKOUT ON 2× VOLUME = CONFIRMED</div>
+</div>
+<script>
+// ── brand palette (matches src/brand/tokens.ts) ──
+const C = {
+  bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
+  grid:'rgba(0,0,0,0.06)', sub:'#787b86',
+};
+
+// ── deterministic seeded RNG ──
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rand = lcg(11);
+
+// ── build a cup & handle: left lip → rounded cup → low handle drift → breakout ──
+const R = 500;                 // the rim = resistance to break
+const LIP = 5, CUP = 42, HANDLE = 14, BREAK = 8;
+const centers = [];
+for (let i=0;i<LIP;i++) centers.push(R - i*0.7);                       // left lip, slight droop
+for (let k=0;k<CUP;k++){ const t=k/(CUP-1); centers.push(R - 62*Math.sin(Math.PI*t)); } // rounded U
+for (let k=0;k<HANDLE;k++){ const f=k/(HANDLE-1); centers.push(R - (6 + 11*f)); }        // handle drifts just under rim
+for (let k=0;k<BREAK;k++){ const f=k/(BREAK-1); centers.push((R-17) + f*f*68); }          // accelerating breakout
+
+const start = Date.UTC(2024,0,1);
+const data = [];
+let prevC = centers[0];
+const N = centers.length, LAST = N-1;
+const cupTrough = LIP + Math.floor(CUP/2);
+const handleMid = LIP + CUP + Math.floor(HANDLE/2);
+
+for (let i=0;i<N;i++){
+  const cen = centers[i];
+  const c = +(cen + (rand()-0.5)*2.6).toFixed(2);
+  const o = +(prevC + (rand()-0.5)*1.4).toFixed(2);
+  const h = +(Math.max(o,c) + rand()*2.4 + 0.4).toFixed(2);
+  const l = +(Math.min(o,c) - rand()*2.4 - 0.4).toFixed(2);
+  const up = c >= o;
+  // volume: full at lip, dries through the cup + handle, ramps into the breakout
+  let vol;
+  if (i < LIP) vol = 40 + rand()*8;
+  else if (i < LIP+CUP){ const t=(i-LIP)/(CUP-1); vol = 34 - 13*Math.sin(Math.PI*t) + rand()*6; }
+  else if (i < LIP+CUP+HANDLE) vol = 19 + rand()*6;          // handle dry-up
+  else { const f=(i-(LIP+CUP+HANDLE))/(BREAK-1); vol = 38 + f*40 + rand()*6; }
+  const time = new Date(start + i*86400000).toISOString().slice(0,10);
+  data.push({ time, open:o, high:h, low:l, close:c, volume:Math.round(vol), up });
+  prevC = c;
+}
+
+// breakout candle: long green close well above the rim, on ~2× average volume
+const avgVol = Math.round(data.slice(0, LAST).reduce((s,d)=>s+d.volume,0) / LAST);
+data[LAST].volume = Math.round(avgVol * 2.2);
+
+// ── chart ──
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)' },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+
+const candle = chart.addSeries(LWC.CandlestickSeries, {
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear,
+});
+candle.setData(data.map(d=>({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close})));
+
+// resistance at the rim
+candle.createPriceLine({ price:R, color:C.bear, lineWidth:2, lineStyle:2, axisLabelVisible:true, title:'Resistance' });
+
+// volume pane (1) — breakout bar highlighted bright green; dotted average guide
+const vol = chart.addSeries(LWC.HistogramSeries, { priceFormat:{ type:'volume' }, priceScaleId:'' }, 1);
+vol.setData(data.map((d,i)=>({
+  time:d.time, value:d.volume,
+  color: i===LAST ? C.bullBright : (d.up ? 'rgba(52,162,96,0.5)' : 'rgba(240,58,104,0.5)'),
+})));
+vol.createPriceLine({ price:avgVol, color:C.sub, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'20-day avg' });
+
+// markers — name the structure + the breakout
+if (LWC.createSeriesMarkers){
+  LWC.createSeriesMarkers(candle, [
+    { time:data[cupTrough].time, position:'belowBar', color:C.sub, shape:'circle', text:'CUP' },
+    { time:data[handleMid].time, position:'aboveBar', color:C.sub, shape:'circle', text:'HANDLE' },
+    { time:data[LAST].time, position:'belowBar', color:C.bull, shape:'arrowUp', text:'BREAKOUT' },
+  ]);
+}
+
+// pane sizing: tall price, slim volume
+try { const pn=chart.panes(); pn[0].setStretchFactor(3.4); pn[1] && pn[1].setStretchFactor(1); } catch(e){}
+
+chart.timeScale().fitContent();
+window.__chartReady = true;
+</script>
+</body>
+</html>

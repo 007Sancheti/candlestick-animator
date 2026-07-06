@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Buyer big win (LWC animated candles, clean plate)</title>
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#chart{width:1080px;height:1080px}</style>
+</head><body><div id="wrap"><div id="chart"></div></div>
+<script>
+// CLEAN-PLATE of bs-buyer-bigwin-candles — same LWC animated candles + START line, no text.
+const C={up:'#34A260',down:'#F03A68',grid:'rgba(0,0,0,0.05)',start:'#9aa0a6'};
+function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
+const genR=lcg(5), rand=lcg(13);
+const START=100, NG=23;
+const closes=[]; let v=START;
+for(let i=0;i<NG;i++){ v -= (START-62)/NG + (genR()-0.5)*5.5; closes.push(+v.toFixed(1)); }
+closes.push(150);
+const data=[]; const t0=Date.UTC(2024,0,1);
+for(let i=0;i<closes.length;i++){ const o=i===0?START:closes[i-1], c=closes[i], big=i===NG;
+  data.push({time:new Date(t0+i*86400000).toISOString().slice(0,10),open:o,close:c,high:Math.max(o,c)+(big?2:1.6),low:Math.min(o,c)-(big?2:1.6)}); }
+const N=data.length, LAST=N-1;
+const minP=Math.min(...data.map(d=>d.low))-6, maxP=Math.max(...data.map(d=>d.high))+6;
+function buildTickPath(c){const open=c.open,close=c.close,high=c.high,low=c.low,isUp=close>=open;
+  const upRoom=Math.max(high-open,0.3),downRoom=Math.max(open-low,0.3);const pts=[open];let p=open;
+  const dip=isUp?open-downRoom*(0.5+rand()*0.3):open+upRoom*(0.5+rand()*0.3);
+  for(let i=0;i<8;i++){p+=(dip-p)*0.18+(rand()-0.5)*((isUp?downRoom:upRoom)*0.10);p=Math.max(low,Math.min(high,p));pts.push(p);}
+  const ext=isUp?high:low;
+  for(let i=0;i<8;i++){p+=(ext-p)*0.12+(rand()-0.5)*((isUp?upRoom:downRoom)*0.10);p=Math.max(low,Math.min(high,p));pts.push(p);}
+  for(let i=0;i<10;i++){p+=(close-p)*0.18+(rand()-0.5)*(Math.abs(close-open)*0.12+0.15);p=Math.max(low,Math.min(high,p));pts.push(p);}
+  pts.push(close);return pts;}
+const tickPaths=data.map(buildTickPath);
+const LWC=LightweightCharts;
+const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
+  layout:{background:{color:'#FFFFFF'},textColor:'#787b86',fontFamily:'Sora, sans-serif',attributionLogo:false},
+  grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
+  rightPriceScale:{borderColor:'rgba(0,0,0,0.12)',scaleMargins:{top:0.12,bottom:0.16}},
+  timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
+  wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
+  autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})});
+candle.createPriceLine({price:START,color:C.start,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'START'});
+candle.setData(data.map(d=>({time:d.time})));chart.timeScale().fitContent();
+const segs=[]; for(let i=0;i<N;i++) segs.push({c:i,len:i<LAST?9:64});
+segs.push({end:true,len:96});let acc=0;for(const s of segs){s.start=acc;acc+=s.len;}
+const TOTAL_FRAMES=acc;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  let seg=segs[segs.length-1];for(const s of segs){if(n>=s.start&&n<s.start+s.len){seg=s;break;}}
+  const isEnd=!!seg.end,liveIdx=isEnd?-1:seg.c,fullTo=isEnd?LAST:seg.c-1,frac=isEnd?1:(n-seg.start+1)/seg.len;
+  const cArr=[];
+  for(let j=0;j<N;j++){
+    if(j<=fullTo){const d=data[j];cArr.push({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close});}
+    else if(j===liveIdx){const d=data[j],path=tickPaths[j];const ti=Math.max(0,Math.min(path.length-1,Math.floor(frac*(path.length-1))));
+      const slice=path.slice(0,ti+1),cur=slice[slice.length-1];
+      cArr.push({time:d.time,open:d.open,high:+Math.max(d.open,...slice).toFixed(2),low:+Math.min(d.open,...slice).toFixed(2),close:+cur.toFixed(2)});}
+    else cArr.push({time:data[j].time});
+  }
+  candle.setData(cArr);chart.timeScale().fitContent();
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Option time decay / theta (animated, Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  #ov { position:absolute; left:0; top:0; width:1080px; height:1080px; z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <canvas id="ov" width="1080" height="1080"></canvas>
+</div>
+<script>
+// Option time decay / theta (TradingView Lightweight Charts).
+// VO: an option's time value melts away as expiry nears — slowly at first, then
+// off a cliff in the final days. ATM option, premium = pure time value here,
+// decaying toward ₹0 at expiry on a √(time-left) curve. Frame-driven for MP4.
+
+const C = { prem:'#7555CB', premFill:'rgba(117,85,203,0.10)', bear:'#F03A68',
+            grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+const FONT = "'Sora', -apple-system, sans-serif";
+
+// ── inputs ──
+const TV0 = 120;     // starting time value (₹) at the far left
+const DAYS = 30;     // days to expiry
+const N = DAYS + 1;  // include the expiry day itself
+const LAST = N - 1;
+
+const start = Date.UTC(2024,0,1);
+const times = [];
+for (let i=0;i<N;i++) times.push(new Date(start + i*86400000).toISOString().slice(0,10));
+
+// premium = TV0 * sqrt(days_left / DAYS)  → slow early, cliff into expiry
+const prem = [];
+for (let i=0;i<N;i++){ const left=(LAST-i)/LAST; prem.push(+(TV0*Math.sqrt(left)).toFixed(0)); }
+const daysLeftAt = i => LAST - i;
+
+const minP = 0, maxP = TV0 + 16;
+const fixed = { autoscaleInfoProvider: () => ({ priceRange:{ minValue:minP, maxValue:maxP } }) };
+
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)', scaleMargins:{ top:0.14, bottom:0.06 } },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+// area under the premium curve = the eroding time value
+const area = chart.addSeries(LWC.AreaSeries, { lineColor:C.prem, topColor:C.premFill, bottomColor:'rgba(117,85,203,0.02)',
+  lineWidth:4, priceLineVisible:false, lastValueVisible:false, ...fixed });
+
+area.setData(times.map(time=>({time})));
+chart.timeScale().fitContent();
+
+const ov = document.getElementById('ov').getContext('2d');
+const xAt = i => chart.timeScale().timeToCoordinate(times[i]);
+const yAt = v => area.priceToCoordinate(v);
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+
+function head(x,y,a,color,hl){ hl=hl||16; ov.fillStyle=color;
+  ov.beginPath(); ov.moveTo(x,y);
+  ov.lineTo(x-hl*Math.cos(a-0.42), y-hl*Math.sin(a-0.42));
+  ov.lineTo(x-hl*Math.cos(a+0.42), y-hl*Math.sin(a+0.42)); ov.closePath(); ov.fill(); }
+function pill(text, cx, cy, bg, fg){
+  ov.font=`800 26px ${FONT}`; const w=ov.measureText(text).width+44, h=48;
+  ov.fillStyle=bg; ov.beginPath(); ov.roundRect(cx-w/2, cy-h/2, w, h, 13); ov.fill();
+  ov.fillStyle=fg||'#fff'; ov.textAlign='center'; ov.textBaseline='middle'; ov.fillText(text, cx, cy+1); }
+function dot(i, color){ const x=xAt(i), y=yAt(prem[i]); if(x==null||y==null) return null;
+  ov.fillStyle='#fff'; ov.beginPath(); ov.arc(x,y,8,0,7); ov.fill();
+  ov.fillStyle=color; ov.beginPath(); ov.arc(x,y,5,0,7); ov.fill(); return {x,y}; }
+function valTag(i, color){ const pt=dot(i,color); if(!pt) return;
+  ov.font=`700 23px ${FONT}`; ov.textAlign='center'; ov.textBaseline='bottom'; ov.fillStyle=color;
+  ov.fillText(`₹${prem[i]}`, pt.x, pt.y-12); }
+
+function reveal(values, count){
+  const out=[]; const lead=Math.min(values.length-1, count);
+  const full=Math.floor(lead), frac=lead-full;
+  for (let i=0;i<=full;i++) out.push({time:times[i], value:values[i]});
+  if (frac>0 && full+1<values.length) out.push({time:times[full+1], value:+lerp(values[full],values[full+1],frac).toFixed(1)});
+  return out;
+}
+
+// milestones along the curve (days-left → index)
+const MS = [ {i:0,    t:'30 days left'}, {i:LAST-15, t:'15 left'}, {i:LAST-5, t:'5 left'} ];
+
+// ── timeline ──
+const INTRO=18, DRAW=96, EARLY=26, CLIFF=30, EXP=26, END=78;
+const T_DRAW=INTRO, T_EARLY=T_DRAW+DRAW, T_CLIFF=T_EARLY+EARLY, T_EXP=T_CLIFF+CLIFF, T_END=T_EXP+EXP;
+const TOTAL_FRAMES=T_END+END;
+
+function renderFrame(n){
+  n = ((n % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+  const drawFrac = n < T_DRAW ? 0 : clamp01((n-T_DRAW)/DRAW);
+  const count = drawFrac*LAST;
+  const earlyA = clamp01((n-T_EARLY+12)/16);
+  const cliffA = clamp01((n-T_CLIFF)/16);
+  const expA   = clamp01((n-T_EXP)/16);
+
+  area.setData(reveal(prem, Math.max(1.0, count)));
+  chart.timeScale().fitContent();
+
+  ov.clearRect(0,0,1080,1080);
+
+  // header pill
+  ov.save(); ov.globalAlpha=clamp01((n-INTRO*0.3)/12);
+  pill('TIME DECAY  ·  THETA', 540, 120, C.dark); ov.restore();
+
+  const revealedTo = Math.floor(count);
+
+  // milestone dots+labels as they get revealed (first one left-aligned to avoid the edge)
+  MS.forEach(m=>{ if (revealedTo>=m.i){ const pt=dot(m.i, C.prem); if(!pt) return;
+    const left = m.i===0, ax = left?'left':'center', tx = left?Math.max(pt.x+14,16):pt.x;
+    ov.font=`700 23px ${FONT}`; ov.textAlign=ax; ov.textBaseline='bottom'; ov.fillStyle=C.prem;
+    ov.fillText(`₹${prem[m.i]}`, tx, pt.y-12);
+    ov.font=`700 20px ${FONT}`; ov.fillStyle=C.sub; ov.textBaseline='top';
+    ov.fillText(m.t, tx, pt.y+14); } });
+
+  // early: slow-decay callout over the gentle stretch
+  if (earlyA>0){ const xi=xAt(Math.round(LAST*0.18)), yi=yAt(prem[Math.round(LAST*0.18)]);
+    if (xi!=null && yi!=null){ ov.save(); ov.globalAlpha=earlyA;
+      ov.font=`800 25px ${FONT}`; ov.fillStyle=C.sub; ov.textAlign='left'; ov.textBaseline='bottom';
+      ov.fillText('Slow decay early', xi+10, yi-70); ov.restore(); } }
+
+  // cliff: accelerating decay near expiry, down arrow on the steep part
+  if (cliffA>0){ const ci=Math.round(LAST*0.72), x=xAt(ci), y=yAt(prem[ci]);
+    if (x!=null && y!=null){ ov.save(); ov.globalAlpha=cliffA;
+      ov.strokeStyle=C.bear; ov.lineWidth=4; ov.lineCap='round';
+      ov.beginPath(); ov.moveTo(x, y-90); ov.lineTo(x, y-18); ov.stroke();
+      head(x, y-14, Math.PI/2, C.bear, 18);
+      ov.font=`800 26px ${FONT}`; ov.fillStyle=C.bear; ov.textAlign='center'; ov.textBaseline='bottom';
+      ov.fillText('Decay accelerates', x, y-100); ov.restore(); } }
+
+  // expiry: time value → 0
+  if (expA>0){ const x=xAt(LAST), y=yAt(0);
+    if (x!=null && y!=null){ ov.save(); ov.globalAlpha=expA;
+      dot(LAST, C.bear);
+      ov.strokeStyle=C.sub; ov.lineWidth=2; ov.setLineDash([6,6]);
+      ov.beginPath(); ov.moveTo(x,120); ov.lineTo(x, y); ov.stroke(); ov.setLineDash([]);
+      ov.font=`800 24px ${FONT}`; ov.fillStyle=C.bear; ov.textAlign='right'; ov.textBaseline='bottom';
+      ov.fillText('EXPIRY · time value ₹0', x-14, y-6); ov.restore(); } }
+}
+
+window.renderFrame = renderFrame;
+window.TOTAL_FRAMES = TOTAL_FRAMES;
+const STILL = /[?&]still/.test(location.search);
+const CAPTURE = /[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady = true;
+});
+setTimeout(()=>{ window.__chartReady = true; }, 80);
+</script>
+</body>
+</html>

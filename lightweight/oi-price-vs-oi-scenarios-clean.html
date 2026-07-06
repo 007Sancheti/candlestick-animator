@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Price vs OI scenarios (clean plate, no text)</title>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// CLEAN-PLATE of oi-price-vs-oi-scenarios.html — same candles + OI-volume geometry and
+// scenario timing, NO text (no scenario pills, captions or panel titles). OI scenario 1
+// (rising, mostly green) then scenario 2 (falling, mostly red). Editors add labels.
+
+const ctx = document.getElementById('c').getContext('2d');
+const C = { bg:'#FFFFFF', up:'#34A260', down:'#F03A68', grid:'rgba(0,0,0,0.05)', panel:'#fbfbfc', border:'#e6e8eb' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+function lcg(s){ s=s>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const R = lcg(9);
+
+const PP = {x0:130, x1:980, y0:170, y1:565};
+const OP = {x0:130, x1:980, y0:615, y1:930};
+function panel(box, a){
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=C.panel; ctx.beginPath(); ctx.roundRect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,16); ctx.fill();
+  ctx.strokeStyle=C.border; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,16); ctx.stroke();
+  ctx.strokeStyle=C.grid; ctx.lineWidth=1;
+  for (let i=1;i<4;i++){ const y=lerp(box.y0,box.y1,i/4); ctx.beginPath(); ctx.moveTo(box.x0+10,y); ctx.lineTo(box.x1-10,y); ctx.stroke(); }
+  ctx.restore();
+}
+const N = 18;
+function slot(box,i){ const pad=30, w=(box.x1-box.x0-2*pad)/N; return box.x0+pad + w*(i+0.5); }
+function Yv(box,v){ return lerp(box.y1-26, box.y0+48, v); }
+function genCandles(trend){
+  const out=[]; let base=trend>0?0.2:0.85;
+  for(let i=0;i<N;i++){ const o=base; const f=i/(N-1);
+    let c=Math.min(0.95,Math.max(0.06, o + trend*(0.012+0.060*f*f) + (R()-0.5)*0.11));   // up-move + real red pullbacks
+    out.push({o,c, h:Math.min(1,Math.max(o,c)+0.02+R()*0.03), l:Math.max(0,Math.min(o,c)-0.02-R()*0.03)});
+    base=c; }
+  return out;
+}
+const CANDLES = genCandles(1);
+function drawCandles(count, a){
+  ctx.save(); ctx.globalAlpha=a; const bw=(PP.x1-PP.x0-60)/N*0.6;
+  for (let i=0;i<count && i<N;i++){ const d=CANDLES[i], x=slot(PP,i), col=d.c>=d.o?C.up:C.down;
+    ctx.strokeStyle=col; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,Yv(PP,d.h)); ctx.lineTo(x,Yv(PP,d.l)); ctx.stroke();
+    const yo=Yv(PP,d.o), yc=Yv(PP,d.c); ctx.fillStyle=col;
+    ctx.fillRect(x-bw/2, Math.min(yo,yc), bw, Math.max(10,Math.abs(yc-yo))); }
+  ctx.restore();
+}
+const oiUpH = Array.from({length:N},(_,i)=> 0.22 + (0.9-0.22)*(i/(N-1)) + (R()-0.5)*0.10);
+const oiDnH = Array.from({length:N},(_,i)=> 0.9 - (0.9-0.22)*(i/(N-1)) + (R()-0.5)*0.10);
+function drawBars(H, count, a){
+  ctx.save(); ctx.globalAlpha=a; const bw=(OP.x1-OP.x0-60)/N*0.62, base=OP.y1-26;
+  for (let i=0;i<count && i<N;i++){ const v=clamp01(H[i]), x=slot(OP,i), top=Yv(OP,v);
+    const rising = i===0 ? H[0]>=H[1] : H[i]>=H[i-1];
+    ctx.fillStyle = rising ? C.up : C.down;
+    ctx.beginPath(); ctx.roundRect(x-bw/2, top, bw, base-top, [5,5,0,0]); ctx.fill(); }
+  ctx.restore();
+}
+
+const TOTAL_FRAMES = 540;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+  const panelA=A(n,0,16); panel(PP,panelA); panel(OP,panelA);
+  drawCandles(Math.round(ease(A(n,12,80))*N), 1);
+  const oiUpA = A(n,95,10)*(1 - A(n,300,16)), oiDnA = A(n,316,10);
+  if (oiUpA>0) drawBars(oiUpH, Math.round(ease(A(n,95,80))*N), oiUpA);
+  if (oiDnA>0) drawBars(oiDnH, Math.round(ease(A(n,316,80))*N), oiDnA);
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

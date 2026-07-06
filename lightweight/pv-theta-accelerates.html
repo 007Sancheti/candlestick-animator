@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Theta accelerates near expiry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 9 — time-value decay curve. X = days to expiry (countdown), Y = time value left.
+// Gentle early, drops sharply in the final days (highlighted red).
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',blue:'#3B7DDD',blueT:'rgba(59,125,221,0.10)',red:'#F03A68',dark:'#131722',sub:'#787b86',axis:'#d9dde1'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+const X0=160,X1=980,Y0=240,Y1=860,N=60;
+// time value ~ sqrt(days_left). x left = far from expiry (high value), x right = expiry (0).
+const pts=[];for(let i=0;i<=N;i++){const f=i/N; const daysLeft=1-f; const v=Math.sqrt(daysLeft);
+  pts.push([lerp(X0,X1,f), lerp(Y1,Y0,v)]);}
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('THETA ACCELERATES NEAR EXPIRY',540,80,C.dark,'#fff',26);ctx.restore();}
+  // axes
+  ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.axis;ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(X0,Y0-20);ctx.lineTo(X0,Y1);ctx.lineTo(X1,Y1);ctx.stroke();
+  T('TIME VALUE',X0-12,(Y0+Y1)/2,20,C.sub,700,'center');  // rotated-ish skip
+  T('DAYS TO EXPIRY  →  0',(X0+X1)/2,Y1+40,22,C.sub,700);ctx.restore();
+  // reveal curve
+  const prog=ease(A(n,30,150)), upto=Math.floor(prog*N);
+  ctx.save();ctx.globalAlpha=tA;ctx.lineWidth=7;ctx.lineCap='round';ctx.lineJoin='round';
+  // gentle part (blue) then steep last ~20% (red)
+  const redStart=Math.floor(N*0.78);
+  ctx.strokeStyle=C.blue;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<=Math.min(upto,redStart);i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
+  if(upto>redStart){ctx.strokeStyle=C.red;ctx.beginPath();ctx.moveTo(pts[redStart][0],pts[redStart][1]);
+    for(let i=redStart+1;i<=upto;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();}
+  ctx.restore();
+  // highlight final days
+  const hA=A(n,180,18);
+  if(hA>0){ctx.save();ctx.globalAlpha=hA;ctx.fillStyle='rgba(240,58,104,0.08)';ctx.fillRect(pts[redStart][0],Y0-20,X1-pts[redStart][0],Y1-(Y0-20));
+    T('STEEPEST DECAY',pts[redStart][0]+ (X1-pts[redStart][0])/2, Y0+20,26,C.red,800);
+    T('final 3–5 days',pts[redStart][0]+(X1-pts[redStart][0])/2,Y0+54,22,C.sub,700);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

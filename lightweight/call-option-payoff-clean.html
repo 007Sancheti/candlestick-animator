@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Call option payoff (clean plate, no annotations)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  #ov { position:absolute; left:0; top:0; width:1080px; height:1080px; z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <canvas id="ov" width="1080" height="1080"></canvas>
+</div>
+<script>
+// CLEAN-PLATE variant of call-option-payoff-animated.html — same data and VO
+// pacing, but NO text annotations (no pills / cards / value tags / arrowheads).
+// Only the chart geometry animates: candles build to "now", a dashed STRIKE level
+// and a dashed EXPIRY guide appear on beat, then the GREEN profit path grows, then
+// the RED loss path. Editors lay their own callouts + the voice-over on top.
+
+const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
+            strike:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rand = lcg(7);
+
+// ── scenario inputs (same as the annotated version) ──
+const SPOT0=24000, STRIKE=24200, PREM=100, WIN=24500, LOSE=24040;
+
+const PRE=16, FUT=12;
+const F=PRE-1, N=PRE+FUT, LAST=N-1;
+const start=Date.UTC(2024,6,8);
+const times=[];
+for (let i=0;i<N;i++) times.push(new Date(start + i*86400000).toISOString().slice(0,10));
+
+const closes=[]; let pc=SPOT0-35;
+for (let i=0;i<=F;i++){ pc += (SPOT0-pc)*0.18 + (rand()-0.5)*90; closes.push(pc); }
+closes[F]=SPOT0;
+const hist=[];
+for (let i=0;i<=F;i++){
+  const o=i===0?SPOT0-55:closes[i-1], c=closes[i];
+  const h=Math.max(o,c)+rand()*34+6, l=Math.min(o,c)-rand()*34-6;
+  hist.push({ time:times[i], open:+o.toFixed(0), high:+h.toFixed(0), low:+l.toFixed(0), close:+c.toFixed(0) });
+}
+const FORKV=SPOT0;
+function branch(target, curve){ const a=[];
+  for (let i=F;i<=LAST;i++){ const f=(i-F)/(LAST-F);
+    a.push(+(FORKV+(target-FORKV)*curve(f)+(i>F?(rand()-0.5)*18:0)).toFixed(0)); }
+  a[a.length-1]=target; return a; }
+const winBr =branch(WIN, f=>f*f);
+const loseBr=branch(LOSE,f=>1-(1-f)*(1-f));
+
+const minP=Math.min(SPOT0,LOSE,...hist.map(d=>d.low))-130, maxP=WIN+160;
+const fixed={ autoscaleInfoProvider:()=>({ priceRange:{ minValue:minP, maxValue:maxP } }) };
+
+const LWC=LightweightCharts;
+const chart=LWC.createChart(document.getElementById('chart'),{
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)', scaleMargins:{ top:0.12, bottom:0.08 } },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+const candle=chart.addSeries(LWC.CandlestickSeries,{
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear, priceFormat:{type:'price',precision:0,minMove:1}, ...fixed });
+const win =chart.addSeries(LWC.LineSeries,{ color:C.bullBright, lineWidth:5, lineStyle:2, priceLineVisible:false, lastValueVisible:false, ...fixed });
+const lose=chart.addSeries(LWC.LineSeries,{ color:C.bear, lineWidth:5, lineStyle:2, priceLineVisible:false, lastValueVisible:false, ...fixed });
+
+const VR = { from:-0.7, to:N-0.3 }; // pin x-axis; never fitContent() per frame (see SKILL.md)
+candle.setData(times.map(time=>({time})));
+chart.timeScale().setVisibleLogicalRange(VR);
+
+const ov=document.getElementById('ov').getContext('2d');
+const xAt=i=>chart.timeScale().timeToCoordinate(times[i]);
+const yAt=v=>candle.priceToCoordinate(v);
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+function revealLine(values, baseIdx, count){
+  const out=[]; const lead=Math.min(values.length-1,count);
+  const full=Math.floor(lead), frac=lead-full;
+  for (let k=0;k<=full;k++) out.push({time:times[baseIdx+k], value:values[k]});
+  if (frac>0 && full+1<values.length) out.push({time:times[baseIdx+full+1], value:+lerp(values[full],values[full+1],frac).toFixed(1)});
+  return out;
+}
+
+// ── same VO-paced timeline, annotations removed ──
+const B1=66, B2=108, B3=120, B4=114, B5=108, B6=114;
+const T1=0, T2=T1+B1, T3=T2+B2, T4=T3+B3, T5=T4+B4, T6=T5+B5;
+const TOTAL_FRAMES=T6+B6;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  const histCount=n<T2?Math.round(1+clamp01((n-12)/(B1-24))*F):F+1;
+  const winFrac =clamp01((n-(T3+8))/(B3-18));
+  const loseFrac=clamp01((n-(T5+8))/(B5-16));
+  const strikeA=clamp01((n-(T2+6))/14);
+  const expiryA=clamp01((n-(T2+70))/14);
+
+  const cArr=[];
+  for (let j=0;j<N;j++){ cArr.push(j<histCount && j<=F ? hist[j] : {time:times[j]}); }
+  candle.setData(cArr);
+  win.setData (winFrac >0 ? revealLine(winBr,  F, 1+winFrac *(LAST-F)) : []);
+  lose.setData(loseFrac>0 ? revealLine(loseBr, F, 1+loseFrac*(LAST-F)) : []);
+  chart.timeScale().setVisibleLogicalRange(VR);
+
+  // overlay: dashed strike level + dashed expiry guide ONLY — no text
+  ov.clearRect(0,0,1080,1080);
+  if (strikeA>0){ const yS=yAt(STRIKE);
+    if (yS!=null){ ov.save(); ov.globalAlpha=strikeA;
+      ov.strokeStyle=C.strike; ov.lineWidth=2; ov.setLineDash([7,6]);
+      ov.beginPath(); ov.moveTo(0,yS); ov.lineTo(958,yS); ov.stroke(); ov.setLineDash([]); ov.restore(); } }
+  if (expiryA>0){ const xe=Math.min(xAt(LAST) ?? 955, 952);
+    ov.save(); ov.globalAlpha=expiryA*0.85;
+    ov.strokeStyle=C.dark; ov.lineWidth=2; ov.setLineDash([7,7]);
+    ov.beginPath(); ov.moveTo(xe,120); ov.lineTo(xe,1012); ov.stroke(); ov.setLineDash([]); ov.restore(); }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+
+const STILL=/[?&]still/.test(location.search);
+const CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

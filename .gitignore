@@ -1,0 +1,9 @@
+# dependencies (restore with `npm install`)
+node_modules/
+
+# render outputs
+out/
+
+# macOS / editor junk
+.DS_Store
+*.log

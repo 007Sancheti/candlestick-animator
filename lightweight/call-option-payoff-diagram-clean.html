@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Long call payoff diagram (clean plate, no text)</title>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// CLEAN-PLATE of call-option-payoff-diagram.html — same hockey-stick geometry and
+// reveal timing, but NO text (no LONG CALL / MAX PROFIT / BREAK-EVEN / MAX LOSS /
+// ₹ labels / axis captions). Axes + tick marks + the red→green payoff line + the
+// dashed max-loss arrow + the unlimited-upside arrow only. Editors add all labels.
+
+const ctx = document.getElementById('c').getContext('2d');
+const C = { green:'#34A260', greenBright:'#16C079', red:'#F03A68', axis:'#d9dde1', zero:'#c6ccd2' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+
+const STRIKE=24200, PREM=100, BE=STRIKE+PREM;
+const Pmin=23950, Pmax=24470, xL=235, xR=1010, y0=470, sY=4.35;
+const X = p => xL + (p-Pmin)/(Pmax-Pmin)*(xR-xL);
+const Y = v => y0 - v*sY;
+const yLoss = Y(-PREM);
+const redPts   = [[X(Pmin),yLoss],[X(STRIKE),yLoss],[X(BE),Y(0)]];
+const greenPts = [[X(BE),Y(0)],[X(24400),Y(100)]];
+
+function dist(p,q){ return Math.hypot(q[0]-p[0], q[1]-p[1]); }
+function pathLen(pts){ let L=0; for(let i=1;i<pts.length;i++) L+=dist(pts[i-1],pts[i]); return L; }
+function revealStroke(pts, frac, color, w, dash){
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineCap=dash?'butt':'round'; ctx.lineJoin='round';
+  if (dash) ctx.setLineDash(dash);
+  let target=frac*pathLen(pts), last=pts[0];
+  ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+  for (let i=1;i<pts.length;i++){ const seg=dist(pts[i-1],pts[i]);
+    if (target>=seg){ ctx.lineTo(pts[i][0],pts[i][1]); last=pts[i]; target-=seg; }
+    else { const t=target/seg, x=lerp(pts[i-1][0],pts[i][0],t), y=lerp(pts[i-1][1],pts[i][1],t);
+      ctx.lineTo(x,y); last=[x,y]; break; } }
+  ctx.stroke(); ctx.restore(); return last;
+}
+function head(x,y,ang,color,hl){ hl=hl||26; ctx.save(); ctx.fillStyle=color;
+  ctx.beginPath(); ctx.moveTo(x,y);
+  ctx.lineTo(x-hl*Math.cos(ang-0.4), y-hl*Math.sin(ang-0.4));
+  ctx.lineTo(x-hl*Math.cos(ang+0.4), y-hl*Math.sin(ang+0.4)); ctx.closePath(); ctx.fill(); ctx.restore(); }
+
+const TOTAL_FRAMES = 300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,1080,1080);
+  const axA=A(n,0,22), redP=ease(A(n,22,74)), mlA=A(n,84,28), greenP=ease(A(n,112,84));
+
+  // axes + tick marks only (no labels)
+  ctx.save(); ctx.globalAlpha=axA;
+  ctx.strokeStyle=C.axis; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(xL,170); ctx.lineTo(xL,968); ctx.stroke();
+  ctx.strokeStyle=C.zero; ctx.lineWidth=6; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(xL,y0); ctx.lineTo(1040,y0); ctx.stroke();
+  [24000,24200,24400].forEach(p=>{ const x=X(p); ctx.strokeStyle=C.zero; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(x,y0-9); ctx.lineTo(x,y0+9); ctx.stroke(); });
+  ctx.restore();
+
+  // red capped-loss + rise
+  if (redP>0) revealStroke(redPts, redP, C.red, 9);
+  // dashed max-loss arrow (no label)
+  if (mlA>0){ ctx.save(); ctx.globalAlpha=mlA; ctx.strokeStyle=C.red; ctx.lineWidth=5; ctx.setLineDash([10,9]); ctx.lineCap='butt';
+    ctx.beginPath(); ctx.moveTo(X(Pmin),yLoss); ctx.lineTo(162,yLoss); ctx.stroke(); ctx.setLineDash([]);
+    head(156,yLoss, Math.PI, C.red, 22); ctx.restore(); }
+  // green unlimited-upside ray + arrowhead
+  if (greenP>0){ const tip=revealStroke(greenPts, greenP, C.greenBright, 10);
+    if (greenP>0.15){ const a=Math.atan2(greenPts[1][1]-greenPts[0][1], greenPts[1][0]-greenPts[0][0]); head(tip[0],tip[1],a,C.greenBright,30); } }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

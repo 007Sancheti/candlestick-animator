@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Seller benefits from time decay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 11 — seller's P&L ticks up a little every day, even on a flat price chart.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)',panel:'#fbfbfc',border:'#e6e8eb'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+function panel(b,title,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=C.panel;ctx.beginPath();ctx.roundRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,16);ctx.fill();
+  ctx.strokeStyle=C.border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,16);ctx.stroke();
+  T(title,b.x0+22,b.y0+30,24,C.sub,800,'left');ctx.restore();}
+const PP={x0:130,x1:980,y0:190,y1:430}, SP={x0:130,x1:980,y0:520,y1:930};
+const ND=10;
+const TOTAL_FRAMES=420;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('SELLER PROFITS FROM TIME DECAY',540,72,C.dark,'#fff',26);ctx.restore();}
+  panel(PP,'PRICE — FLAT, QUIET MARKET',tA); panel(SP,"SELLER'S P&L",tA);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.dark;ctx.lineWidth=5;ctx.lineCap='round';
+    const y=(PP.y0+PP.y1)/2+10;ctx.beginPath();ctx.moveTo(PP.x0+30,y);ctx.lineTo(PP.x1-30,y);ctx.stroke();ctx.restore();}
+  // rising staircase P&L (small green tick each day)
+  const base=SP.y1-40, step=(SP.x1-SP.x0-100)/ND, rise=26;
+  ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.green;ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(SP.x0+50,base);let px=SP.x0+50,py=base;
+  const shown=Math.floor(ease(A(n,40,260))*ND);
+  for(let i=0;i<shown;i++){const nx=px+step, ny=py-rise;ctx.lineTo(nx,py);ctx.lineTo(nx,ny);px=nx;py=ny;}
+  ctx.stroke();
+  // green dots at each step
+  px=SP.x0+50;py=base;for(let i=0;i<shown;i++){px+=step;py-=rise;ctx.fillStyle=C.green;ctx.beginPath();ctx.arc(px,py,7,0,7);ctx.fill();}
+  ctx.restore();
+  const lA=A(n,80,16);
+  if(lA>0){ctx.save();ctx.globalAlpha=lA;T('Every day that passes = a small gain for the seller — even on quiet days',540,985,25,C.sub,700);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

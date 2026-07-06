@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Seller: consistent wins, one bad trade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 9 — sellers collect many small premiums (green bars up), then ONE unhedged loss
+// (a big red bar down) wipes the whole stack. White bg.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',red:'#F03A68',dark:'#131722',sub:'#787b86',zero:'#c6ccd2'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d);
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+
+const BASE=560, NG=9;
+const greens=[0.46,0.5,0.42,0.54,0.48,0.58,0.5,0.56,0.52];   // small premiums
+const TOTAL_FRAMES=390;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;T('OPTION SELLER',540,86,42,C.dark,800);
+    pill('CONSISTENT SMALL WINS  ·  ONE BAD TRADE',540,146,C.dark,'#fff',24);ctx.restore();}
+  // zero line
+  ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.zero;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(90,BASE);ctx.lineTo(1010,BASE);ctx.stroke();ctx.restore();
+
+  // green premium bars (up), revealed one by one
+  const bw=58, gx0=140, gap=66;
+  for(let i=0;i<NG;i++){ const a=ease(A(n,40+i*16,18)); if(a<=0) continue;
+    const h=greens[i]*300*a, x=gx0+i*gap;
+    ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.green;ctx.beginPath();ctx.roundRect(x,BASE-h,bw,h,[6,6,0,0]);ctx.fill();ctx.restore();}
+  const gA=A(n,60,16);
+  if(gA>0){ctx.save();ctx.globalAlpha=gA;T('PREMIUM COLLECTED',140,BASE+44,24,C.greenDk,800,'left');ctx.restore();}
+
+  // one big red loss bar (down) wiping it out
+  const rGrow=ease(A(n,210,80)), rx=760, rbw=150, rh=400*rGrow;
+  if(rGrow>0){ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.red;ctx.beginPath();ctx.roundRect(rx,BASE,rbw,rh,[0,0,10,10]);ctx.fill();ctx.restore();}
+  const rA=A(n,300,16);
+  if(rA>0){ctx.save();ctx.globalAlpha=rA;T('ONE UNHEDGED LOSS',rx+rbw/2,BASE+rh+40,26,C.red,800);
+    T('erases months of premium',rx+rbw/2,BASE+rh+74,23,C.sub,700);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

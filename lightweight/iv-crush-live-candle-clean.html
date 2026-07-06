@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — IV crush live candle (clean plate)</title>
+<style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// CLEAN-PLATE of iv-crush-live-candle — packed thin candles + long live candle + falling
+// premium line. Geometry only, no text. White bg.
+const ctx=document.getElementById('c').getContext('2d');
+const C={bg:'#FFFFFF',up:'#34A260',down:'#F03A68',red:'#F03A68',redT:'rgba(240,58,104,0.10)',panel:'#fbfbfc',border:'#e6e8eb'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
+const R=lcg(11);
+function panel(b,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=C.panel;ctx.beginPath();ctx.roundRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,16);ctx.fill();ctx.strokeStyle=C.border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,16);ctx.stroke();ctx.restore();}
+const PP={x0:130,x1:980,y0:150,y1:520}, OP={x0:130,x1:980,y0:610,y1:900}, N=18, L=N-1, NF=N-1;
+function slot(box,i){const pad=34,w=(box.x1-box.x0-2*pad)/N;return box.x0+pad+w*(i+0.5);}
+function Yv(box,v){return lerp(box.y1-26, box.y0+46, v);}
+const FC=[]; (function(){let base=0.25;for(let i=0;i<NF;i++){const o=base;
+  let c=Math.min(0.9,Math.max(0.12, o + (0.62-0.25)/NF + (R()-0.5)*0.15));
+  FC.push({o,c,h:Math.max(o,c)+0.025+R()*0.02,l:Math.min(o,c)-0.025-R()*0.02,i});base=c;}})();
+const LIVE_O=FC[NF-1].c, LIVE_TARGET=0.95;
+const PREM=[]; for(let i=0;i<NF;i++) PREM.push(0.86-(0.86-0.5)*(i/(NF-1))+(R()-0.5)*0.015);
+const PREM_LIVE=0.30;
+function candle(box,d,a,colOverride){const slotW=(box.x1-box.x0-68)/N,bw=slotW*0.62,x=slot(box,d.i),col=colOverride||(d.c>=d.o?C.up:C.down);
+  ctx.save();ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(x,Yv(box,d.h));ctx.lineTo(x,Yv(box,d.l));ctx.stroke();
+  const yo=Yv(box,d.o),yc=Yv(box,d.c);ctx.fillStyle=col;ctx.fillRect(x-bw/2,Math.min(yo,yc),bw,Math.max(6,Math.abs(yc-yo)));ctx.restore();return x;}
+const TOTAL_FRAMES=420,B2=165,B3=375;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);panel(PP,tA);panel(OP,tA);
+  {const RS=20,FD=22,STEP=7;for(let i=0;i<NF;i++){const startF=RS+i*STEP;if(n<startF)break;
+    const d=FC[i],p=ease(A(n,startF,FD));
+    candle(PP,{o:d.o,c:lerp(d.o,d.c,p),h:lerp(d.o,d.h,p),l:lerp(d.o,d.l,p),i:d.i},tA,d.c>=d.o?C.up:C.down);}}
+  const liveProg=ease(A(n,B2,B3-B2));
+  if(n>=B2){const cc=lerp(LIVE_O,LIVE_TARGET,liveProg)+Math.sin(n*0.5)*0.004;candle(PP,{o:LIVE_O,c:cc,h:Math.max(LIVE_O,cc)+0.02,l:LIVE_O-0.02,i:L},tA);}
+  const pts=[];const pcShown=Math.round(ease(A(n,34,120))*NF);for(let i=0;i<pcShown;i++)pts.push([slot(OP,i),Yv(OP,PREM[i])]);
+  if(n>=B2){const pv=lerp(PREM[NF-1],PREM_LIVE,liveProg);pts.push([slot(OP,L),Yv(OP,pv)]);}
+  if(pts.length>1){ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.redT;ctx.beginPath();ctx.moveTo(pts[0][0],OP.y1-2);for(const p of pts)ctx.lineTo(p[0],p[1]);ctx.lineTo(pts[pts.length-1][0],OP.y1-2);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=C.red;ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
+    const last=pts[pts.length-1];ctx.fillStyle=C.red;ctx.beginPath();ctx.arc(last[0],last[1],8,0,7);ctx.fill();ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

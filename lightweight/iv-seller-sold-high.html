@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Seller: sold high, bought back low (IV crush)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 10 — seller benefits from IV crush. SOLD AT (tall premium bar, high IV) vs BOUGHT
+// BACK AT (short bar, after crush). The gap = profit kept (green). White bg.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',greenT:'rgba(22,192,121,0.14)',slate:'#5B6472',red:'#F03A68',dark:'#131722',sub:'#787b86',zero:'#c6ccd2'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+const BASE=820, SX=330, BXX=720, BW=180;
+const SOLD=120, BACK=40, SH=520, SCALE=SH/SOLD;   // ₹ → px
+const TOTAL_FRAMES=320;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('SELLER BENEFITS FROM IV CRUSH',540,76,C.dark,'#fff',26);ctx.restore();
+    ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.zero;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(150,BASE);ctx.lineTo(940,BASE);ctx.stroke();ctx.restore();}
+  // SOLD AT — tall bar
+  const sG=ease(A(n,30,55)), sh=SOLD*SCALE*sG;
+  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.slate;ctx.beginPath();ctx.roundRect(SX-BW/2,BASE-sh,BW,sh,[10,10,0,0]);ctx.fill();ctx.restore();
+  if(sG>0.9){ctx.save();ctx.globalAlpha=A(n,90,14);T('SOLD AT  ₹'+SOLD,SX,BASE-SOLD*SCALE-44,30,C.dark,800);T('HIGH IV (before event)',SX,BASE-SOLD*SCALE-12,22,C.sub,700);T('SOLD',SX,BASE+40,24,C.slate,800);ctx.restore();}
+  // BOUGHT BACK — short bar
+  const bG=ease(A(n,130,50)), bh=BACK*SCALE*bG;
+  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.slate;ctx.beginPath();ctx.roundRect(BXX-BW/2,BASE-bh,BW,bh,[10,10,0,0]);ctx.fill();ctx.restore();
+  if(bG>0.9){ctx.save();ctx.globalAlpha=A(n,180,14);T('BOUGHT BACK  ₹'+BACK,BXX,BASE-BACK*SCALE-44,30,C.dark,800);T('AFTER IV CRUSH',BXX,BASE-BACK*SCALE-12,22,C.sub,700);T('BOUGHT BACK',BXX,BASE+40,24,C.slate,800);ctx.restore();}
+  // PROFIT gap (green) between the two tops
+  const pA=A(n,220,18);
+  if(pA>0){ctx.save();ctx.globalAlpha=pA;const yTopSold=BASE-SOLD*SCALE, yTopBack=BASE-BACK*SCALE, gx=510;
+    ctx.fillStyle=C.greenT;ctx.fillRect(SX+BW/2,yTopSold,BXX-BW/2-(SX+BW/2),yTopBack-yTopSold);
+    ctx.strokeStyle=C.green;ctx.lineWidth=4;ctx.setLineDash([9,7]);
+    ctx.beginPath();ctx.moveTo(SX+BW/2,yTopSold);ctx.lineTo(BXX-BW/2,yTopSold);ctx.stroke();ctx.setLineDash([]);
+    pill('PROFIT  ₹'+(SOLD-BACK),(SX+BXX)/2,(yTopSold+yTopBack)/2,C.green,'#fff',28);ctx.restore();}
+  const kA=A(n,250,16);
+  if(kA>0){ctx.save();ctx.globalAlpha=kA;pill('SOLD HIGH · BOUGHT BACK LOW',540,920,C.greenDk,'#fff',26);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Breakout + High Volume = Confirmed Move</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1080px;
+    height: 1080px;
+    background: #ffffff;
+    overflow: hidden;
+    font-family: 'Sora', -apple-system, 'Trebuchet MS', sans-serif;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1080"></canvas>
+<script>
+const W = 1080, H = 1080;
+const ctx = document.getElementById('c').getContext('2d');
+const FONT = "'Sora', -apple-system, sans-serif";
+
+// ── brand palette (matches src/brand/tokens.ts) ──
+const TV = {
+  bg:'#ffffff', grid:'#f0f3fa',
+  up:'#34A260', upBright:'#16C079', down:'#F03A68',
+  muted:'#b2b5be', sub:'#787b86', dark:'#131722',
+};
+
+// ── deterministic seeded RNG (reproducible frames / MP4) ──
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rng = lcg(7);
+
+// ── data: flat resistance tapped repeatedly, then a long green breakout candle.
+//    Last candle's volume is ~2× the 20-day average; the rest hover at the average.
+const R = 540;                 // flat resistance level
+const AVG = 31;                // 20-day average volume
+const CANDLES = [
+  { o:500, h:512, l:495, c:508, v:30 },
+  { o:508, h:521, l:503, c:516, v:28 },
+  { o:516, h:539, l:511, c:527, v:34 },  // taps resistance, fades
+  { o:527, h:540, l:519, c:523, v:31 },  // rejected at R
+  { o:523, h:535, l:512, c:518, v:27 },
+  { o:518, h:539, l:514, c:531, v:33 },  // taps R again
+  { o:531, h:541, l:525, c:526, v:29 },  // rejected
+  { o:526, h:537, l:516, c:521, v:32 },
+  { o:521, h:538, l:517, c:533, v:30 },  // coiling under R
+  { o:533, h:540, l:529, c:537, v:35 },  // right under R, tight
+  { o:537, h:585, l:534, c:578, v:66, breakout:true }, // BREAKOUT: long green, closes well above R, 2× volume
+];
+const LAST = CANDLES.length - 1;
+
+// ── layout (no title / no brand chrome — full canvas is the chart) ──
+const LEFT = 95, RIGHT = 95;
+const PRICE_TOP = 140, PRICE_BOT = 648, PRICE_H = PRICE_BOT - PRICE_TOP;
+const VOL_TOP = 716, VOL_BOT = 900, VOL_H = VOL_BOT - VOL_TOP;
+const span = W - LEFT - RIGHT;
+const step = span / CANDLES.length;
+const CANDLE_W = Math.min(50, step * 0.62);
+const CX = CANDLES.map((_, i) => LEFT + step * (i + 0.5));
+
+// price scale
+const prices = CANDLES.flatMap(c => [c.h, c.l]).concat([R]);
+let minP = Math.min(...prices), maxP = Math.max(...prices);
+const pr = maxP - minP; minP -= pr * 0.10; maxP += pr * 0.10;
+const pY = p => PRICE_TOP + (1 - (p - minP) / (maxP - minP)) * PRICE_H;
+
+// volume scale
+const VMAX = Math.max(...CANDLES.map(c => c.v)) * 1.12;
+const vH = v => (v / VMAX) * VOL_H;
+
+// ── intrabar tick path (organic; seeded) ──
+function buildTickPath(c) {
+  const open = c.o, close = c.c, high = c.h, low = c.l;
+  const isUp = close >= open;
+  const upRoom = Math.max(high - open, 0.5), downRoom = Math.max(open - low, 0.5);
+  const pts = [open]; let price = open;
+  if (isUp) {
+    const dip = open - downRoom * (0.5 + rng() * 0.35);
+    for (let i=0;i<18;i++){ price += (dip-price)*0.14+(rng()-0.5)*(downRoom*0.09); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    const r1 = open + upRoom * (0.72 + rng()*0.2);
+    for (let i=0;i<26;i++){ price += (r1-price)*0.09+(rng()-0.41)*(upRoom*0.11); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i=0;i<14;i++){ price += (high-price)*0.10+(rng()-0.44)*(upRoom*0.07); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i=0;i<16;i++){ price += (close-price)*0.14+(rng()-0.5)*(upRoom*0.04); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+  } else {
+    const pop = open + upRoom * (0.5 + rng()*0.35);
+    for (let i=0;i<16;i++){ price += (pop-price)*0.15+(rng()-0.44)*(upRoom*0.10); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    const s1 = open - downRoom * (0.65 + rng()*0.2);
+    for (let i=0;i<26;i++){ price += (s1-price)*0.10+(rng()-0.55)*(downRoom*0.11); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i=0;i<14;i++){ price += (low-price)*0.10+(rng()-0.52)*(downRoom*0.07); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i=0;i<16;i++){ price += (close-price)*0.14+(rng()-0.5)*(downRoom*0.04); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+  }
+  pts.push(close); return pts;
+}
+const tickPaths = CANDLES.map(buildTickPath);
+
+// ── static chrome (grid, resistance, volume frame) ──
+function drawPriceGrid() {
+  ctx.strokeStyle = TV.grid; ctx.lineWidth = 1;
+  for (let i=0;i<=5;i++){ const y = PRICE_TOP + (i/5)*PRICE_H; ctx.beginPath(); ctx.moveTo(LEFT-20,y); ctx.lineTo(W-RIGHT+20,y); ctx.stroke(); }
+}
+function drawResistance() {
+  const y = pY(R);
+  ctx.strokeStyle = TV.down; ctx.lineWidth = 2; ctx.setLineDash([9,6]);
+  ctx.beginPath(); ctx.moveTo(LEFT-20, y); ctx.lineTo(W-RIGHT+20, y); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = TV.down; ctx.font = `700 18px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillText('RESISTANCE', LEFT-20, y - 12);
+}
+function drawVolPanel() {
+  ctx.strokeStyle = TV.grid; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(LEFT-20, VOL_BOT); ctx.lineTo(W-RIGHT+20, VOL_BOT); ctx.stroke();
+  ctx.fillStyle = TV.sub; ctx.font = `700 15px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillText('VOLUME', LEFT-20, VOL_TOP - 14);
+  const ay = VOL_BOT - vH(AVG);
+  ctx.strokeStyle = TV.sub; ctx.lineWidth = 1.4; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(LEFT-20, ay); ctx.lineTo(W-RIGHT+20, ay); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = TV.sub; ctx.font = `600 13px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillText('20-DAY AVG', LEFT-20, ay - 8);
+}
+
+// ── candles ──
+function candleColor(c){ return c.c >= c.o ? TV.up : TV.down; }
+function drawFinishedCandle(c, i) {
+  const x = CX[i], color = candleColor(c);
+  const bTop = pY(Math.max(c.o,c.c)), bBot = pY(Math.min(c.o,c.c));
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, pY(c.h)); ctx.lineTo(x, pY(c.l)); ctx.stroke();
+  ctx.fillStyle = color; ctx.fillRect(x-CANDLE_W/2, bTop, CANDLE_W, Math.max(bBot-bTop,3));
+}
+function drawLiveCandle(c, i, frac) {
+  const path = tickPaths[i];
+  const tickIdx = Math.max(0, Math.min(path.length-1, Math.floor(frac*(path.length-1))));
+  const slice = path.slice(0, tickIdx+1);
+  if (!slice.length) return;
+  const x = CX[i], open = c.o, cur = slice[slice.length-1];
+  const high = Math.max(...slice, open), low = Math.min(...slice, open);
+  const color = cur >= open ? TV.up : TV.down;
+  const oY = pY(open), cY = pY(cur);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, pY(high)); ctx.lineTo(x, pY(low)); ctx.stroke();
+  ctx.fillStyle = color; ctx.fillRect(x-CANDLE_W/2, Math.min(oY,cY), CANDLE_W, Math.max(Math.abs(cY-oY),2));
+}
+
+// ── volume bars ──
+function drawVolBar(c, i, reveal) {
+  if (reveal <= 0) return;
+  const x = CX[i], h = vH(c.v) * reveal, y = VOL_BOT - h, w = CANDLE_W * 0.92;
+  const hot = c.breakout;
+  ctx.save();
+  if (hot) { ctx.shadowColor = 'rgba(22,192,121,0.55)'; ctx.shadowBlur = 18; }
+  ctx.fillStyle = hot ? TV.upBright : (c.c >= c.o ? TV.up : TV.down);
+  ctx.globalAlpha = hot ? 1 : 0.45;
+  ctx.beginPath(); ctx.roundRect(x-w/2, y, w, Math.max(h,1), 2); ctx.fill();
+  ctx.restore();
+}
+
+// ── breakout annotations (fade in after breakout candle completes) ──
+function drawBreakoutAnnotations(a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const c = CANDLES[LAST], x = CX[LAST];
+  const tipY = pY(c.h) - 14, topY = pY(c.h) - 96, ax = x;
+  ctx.strokeStyle = TV.up; ctx.fillStyle = TV.up; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(ax, topY); ctx.lineTo(ax, tipY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax, tipY+2); ctx.lineTo(ax-9, tipY-13); ctx.lineTo(ax+9, tipY-13); ctx.closePath(); ctx.fill();
+  ctx.textAlign = 'right'; ctx.fillStyle = TV.up;
+  ctx.font = `800 22px ${FONT}`; ctx.fillText('BREAKOUT', ax - 26, topY + 8);
+  ctx.fillStyle = TV.dark; ctx.font = `700 16px ${FONT}`;
+  ctx.fillText('CLOSE ABOVE RESISTANCE', ax - 26, topY + 30);
+
+  const bx = CX[LAST], bw = CANDLE_W * 0.92, top = VOL_BOT - vH(CANDLES[LAST].v) - 14;
+  ctx.strokeStyle = TV.upBright; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(bx-bw/2-4, top+10); ctx.lineTo(bx-bw/2-4, top);
+  ctx.lineTo(bx+bw/2+4, top); ctx.lineTo(bx+bw/2+4, top+10); ctx.stroke();
+  ctx.fillStyle = TV.up; ctx.font = `800 16px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText('2× AVG', bx, top - 8);
+  ctx.fillStyle = TV.dark; ctx.font = `700 18px ${FONT}`; ctx.textAlign = 'left';
+  ctx.fillText('VOLUME 2× AVERAGE = BIG PLAYERS INVOLVED', LEFT-20, VOL_BOT + 34);
+  ctx.restore();
+}
+
+// ── bottom confirmation pill ──
+function drawPill(a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const txt = 'BREAKOUT + HIGH VOLUME = CONFIRMED';
+  ctx.font = `800 26px ${FONT}`;
+  const pw = ctx.measureText(txt).width + 64, ph = 60, py = H - 86, px = W/2 - pw/2;
+  ctx.fillStyle = TV.up;
+  ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+  ctx.fillText(txt, W/2, py + 39);
+  ctx.restore();
+}
+
+// ── scene composer ──
+function scene({ liveIndex = -1, liveFrac = 0, finishedTo = -1, annot = 0, pill = 0 }) {
+  ctx.fillStyle = TV.bg; ctx.fillRect(0,0,W,H);
+  drawPriceGrid(); drawResistance(); drawVolPanel();
+  for (let i=0;i<=finishedTo;i++){ drawFinishedCandle(CANDLES[i], i); drawVolBar(CANDLES[i], i, 1); }
+  if (liveIndex >= 0) { drawLiveCandle(CANDLES[liveIndex], liveIndex, liveFrac); drawVolBar(CANDLES[liveIndex], liveIndex, liveFrac); }
+  drawBreakoutAnnotations(annot);
+  drawPill(pill);
+}
+
+// ── deterministic frame timeline (30fps) ──
+const BUILD = 9, PAUSE = 3, BREAK_BUILD = 20, END = 80;
+const ANNOT_RAMP = 18, PILL_DELAY = 24, PILL_RAMP = 18;
+const segs = [];
+for (let i=0;i<LAST;i++){ segs.push({t:'build',c:i,len:BUILD}); segs.push({t:'hold',c:i,len:PAUSE}); }
+segs.push({t:'build',c:LAST,len:BREAK_BUILD});
+segs.push({t:'end',len:END});
+let acc=0; for (const s of segs){ s.start=acc; acc+=s.len; }
+const TOTAL_FRAMES = acc;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+function renderFrame(n) {
+  n = ((n % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+  let seg = segs[0];
+  for (const s of segs){ if (n >= s.start && n < s.start + s.len) { seg = s; break; } }
+  const k = n - seg.start;
+  if (seg.t === 'build') {
+    scene({ liveIndex: seg.c, liveFrac: (k+1)/seg.len, finishedTo: seg.c-1 });
+  } else if (seg.t === 'hold') {
+    scene({ finishedTo: seg.c });
+  } else { // end
+    scene({ finishedTo: LAST, annot: clamp01(k/ANNOT_RAMP), pill: clamp01((k-PILL_DELAY)/PILL_RAMP) });
+  }
+}
+
+// expose for the Playwright capture script
+window.renderFrame = renderFrame;
+window.TOTAL_FRAMES = TOTAL_FRAMES;
+
+// ?still=1 -> final held frame (deterministic screenshot)
+const STILL = /[?&]still/.test(location.search);
+const CAPTURE = /[?&]capture/.test(location.search);   // frame-exact capture owns renderFrame
+
+// browser preview: loop the timeline at ~30fps (record this, or use the MP4 script)
+let raf0 = null;
+function preview(ts) {
+  if (raf0 === null) raf0 = ts;
+  const f = Math.floor((ts - raf0) / (1000/30)) % (TOTAL_FRAMES + 30); // +30 = ~1s loop gap on end frame
+  renderFrame(Math.min(f, TOTAL_FRAMES - 1));
+  requestAnimationFrame(preview);
+}
+
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
+  if (STILL) { renderFrame(TOTAL_FRAMES - 1); }
+  else if (!CAPTURE) { requestAnimationFrame(preview); }
+  window.__chartReady = true;
+});
+setTimeout(() => { window.__chartReady = true; }, 60);
+</script>
+</body>
+</html>

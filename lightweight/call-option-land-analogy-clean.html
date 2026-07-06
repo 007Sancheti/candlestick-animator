@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Call option land analogy (clean plate, no text)</title>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// CLEAN-PLATE variant of call-option-land-analogy.html — same 7-scene VO pacing,
+// but NO text (no price numbers, no FEE LOCKED IN, no math, no path labels). Only
+// the icons + motion: land plot + (blank) price tag → up arrow → coin slides
+// buyer→owner → (blank) calendar → green profit bar grows → red loss bar grows →
+// both bars held. Editors add every caption/number in post. No brand chrome.
+
+const ctx = document.getElementById('c').getContext('2d');
+const C = { bg:'#FFFFFF', grass:'#34A260', grassLite:'#5FBF85', soil:'#9C7A55', soilDark:'#7A5E40',
+            green:'#16C079', red:'#F03A68', purple:'#7555CB', dark:'#131722', sub:'#787b86',
+            gold:'#E8B23A', wall:'#F4ECD8', roof:'#C0506A' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+
+function plot(cx, cy, s, a){
+  ctx.save(); ctx.globalAlpha=a;
+  const d=s*0.30;
+  const t=[cx,cy-s*0.5], r=[cx+s,cy], b=[cx,cy+s*0.5], l=[cx-s,cy];
+  ctx.fillStyle=C.soilDark; ctx.beginPath(); ctx.moveTo(l[0],l[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(b[0],b[1]+d); ctx.lineTo(l[0],l[1]+d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.soil;     ctx.beginPath(); ctx.moveTo(r[0],r[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(b[0],b[1]+d); ctx.lineTo(r[0],r[1]+d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.grass; ctx.beginPath(); ctx.moveTo(t[0],t[1]); ctx.lineTo(r[0],r[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(l[0],l[1]); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.10)'; ctx.beginPath(); ctx.moveTo(t[0],t[1]); ctx.lineTo(r[0],r[1]); ctx.lineTo(cx,cy); ctx.lineTo(l[0],l[1]); ctx.closePath(); ctx.fill();
+  const hw=s*0.42, hh=s*0.30, hx=cx-hw*0.55, hy=cy-hh*0.2;
+  ctx.fillStyle=C.wall; ctx.fillRect(hx, hy-hh, hw, hh);
+  ctx.fillStyle=C.roof; ctx.beginPath(); ctx.moveTo(hx-6, hy-hh); ctx.lineTo(hx+hw/2, hy-hh-hh*0.7); ctx.lineTo(hx+hw+6, hy-hh); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.soilDark; ctx.fillRect(hx+hw*0.4, hy-hh*0.55, hw*0.22, hh*0.55);
+  const tx=cx+s*0.42, ty=cy+s*0.04;
+  ctx.fillStyle=C.soilDark; ctx.fillRect(tx-4, ty-18, 8, 26);
+  ctx.fillStyle=C.grassLite; ctx.beginPath(); ctx.arc(tx, ty-30, 20, 0, 7); ctx.fill();
+  ctx.restore();
+}
+// blank price tag (shape only — editor types the number)
+function tagBlank(cx, cy, a, bg, pop){
+  ctx.save(); ctx.globalAlpha=a; const sc=pop||1; ctx.translate(cx,cy); ctx.scale(sc,sc); ctx.translate(-cx,-cy);
+  const w=230, h=64; ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 14); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx-w/2+22, cy, 7, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function person(cx, footY, color, a){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle=color;
+  ctx.beginPath(); ctx.arc(cx, footY-118, 30, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx-44, footY); ctx.quadraticCurveTo(cx, footY-104, cx+44, footY); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function coin(cx, cy, a){ const r=42;
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=C.gold; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,r-7,0,7); ctx.stroke();
+  ctx.restore();
+}
+// blank calendar (frame only)
+function calendar(cx, cy, a){
+  ctx.save(); ctx.globalAlpha=a; const w=300, h=230, x=cx-w/2, y=cy-h/2;
+  ctx.fillStyle='#fff'; ctx.strokeStyle=C.dark; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,18); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=C.purple; ctx.beginPath(); ctx.roundRect(x,y,w,58,[18,18,0,0]); ctx.fill();
+  ctx.fillStyle=C.dark; ctx.fillRect(x+50,y-16,14,30); ctx.fillRect(x+w-64,y-16,14,30);
+  ctx.restore();
+}
+function arrowUp(cx, y1, y2, a, color){ ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=color; ctx.fillStyle=color;
+  ctx.lineWidth=10; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(cx,y1); ctx.lineTo(cx,y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,y2-4); ctx.lineTo(cx-26,y2+30); ctx.lineTo(cx+26,y2+30); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function bar(cx, baseY, w, h, color, a){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(cx-w/2, baseY-h, w, h, 12); ctx.fill(); ctx.restore(); }
+
+const S1=100,S2=90,S3=135,S4=105,S5=165,S6=120,S7=135;
+const T1=0,T2=T1+S1,T3=T2+S2,T4=T3+S3,T5=T4+S4,T6=T5+S5,T7=T6+S6;
+const TOTAL_FRAMES=T7+S7;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+
+  // ACT A — plot world (icons only)
+  const pA = A(n,8,18) * (1 - A(n, T5-16, 26));
+  if (pA>0){
+    plot(540, 470, 178, pA);
+    const flipped = n >= T4+30;
+    const pop = 1 + 0.14*Math.max(0, 1 - Math.abs(n-(T4+30))/10);
+    tagBlank(540, 220, A(n,22,16)*pA, flipped?C.green:C.dark, pop);
+  }
+  // S2 up arrow
+  const a2 = A(n,T2+8,14) * (1 - A(n,T3-6,12));
+  if (a2>0) arrowUp(820, 470, 330, a2, C.green);
+  // S3 coin slide buyer→owner
+  const a3 = A(n,T3+4,14) * (1 - A(n,T4-6,12));
+  if (a3>0){
+    person(330, 840, C.dark, a3); person(760, 840, C.purple, a3);
+    const tc = ease(A(n,T3+24,72));
+    coin(lerp(372,716,tc), 720 - Math.sin(tc*Math.PI)*70, a3);
+  }
+  // S4 calendar
+  const a4 = A(n,T4+6,14) * (1 - A(n,T5-12,14));
+  if (a4>0) calendar(540, 560, a4);
+
+  // ACT B — payoff bars (green grows in S5, red in S6, both held S7)
+  const aB = A(n, T5+6, 20);
+  if (aB>0){
+    const baseY=730;
+    const gH = ease(A(n,T5+10,70))*350;
+    const rH = ease(A(n,T6+8,46))*60;
+    bar(350, baseY, 150, gH, C.green, aB);
+    if (n>=T6) bar(730, baseY, 150, rH, C.red, A(n,T6+4,16));
+  }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Bollinger Squeeze (animated, Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  /* overlay for arrows + labels + the "?" — chart annotation, NOT brand chrome */
+  #ov { position:absolute; left:0; top:0; width:1080px; height:1080px; z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <canvas id="ov" width="1080" height="1080"></canvas>
+</div>
+<script>
+// Animated Bollinger Band squeeze (TradingView Lightweight Charts):
+// calm market → bands narrow (SQUEEZE FORMING, direction unknown = ?) → sharp
+// move → bands expand (BIG MOVE INCOMING). Frame-driven for clean MP4.
+
+const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
+            band:'#5B8FFF', accent:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+const FONT = "'Sora', -apple-system, sans-serif";
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rand = lcg(5);
+
+// ── data: pre → tight squeeze → sharp expansion up ──
+const PRE = 14, SQUEEZE = 32, EXP = 24;
+const N = PRE + SQUEEZE + EXP, LAST = N-1;
+const EXP_START = PRE + SQUEEZE;          // first expansion candle
+const start = Date.UTC(2024,0,1);
+const data = [];
+let prevC = 498;
+for (let i=0;i<N;i++){
+  let cen, rng;
+  if (i < PRE)            { cen = 499 + Math.sin(i/3)*1.2;          rng = 3.0; }       // settling down
+  else if (i < EXP_START) { cen = 500 + (rand()-0.5)*0.6;          rng = 0.9; }       // very calm → squeeze
+  else { const f = (i-EXP_START)/(EXP-1); cen = 500 + f*f*46;      rng = 2.5 + f*7; } // sharp move up, widening
+  const c = +(cen + (rand()-0.5)*rng).toFixed(2);
+  const o = +(prevC + (rand()-0.5)*rng*0.5).toFixed(2);
+  const h = +(Math.max(o,c) + rand()*rng*0.6 + 0.2).toFixed(2);
+  const l = +(Math.min(o,c) - rand()*rng*0.6 - 0.2).toFixed(2);
+  const time = new Date(start + i*86400000).toISOString().slice(0,10);
+  data.push({ time, open:o, high:h, low:l, close:c, up:c>=o });
+  prevC = c;
+}
+
+// ── Bollinger Bands (20, 2) over closes ──
+function sma(v,p){ const o=[]; let s=0; for(let i=0;i<v.length;i++){ s+=v[i]; if(i>=p)s-=v[i-p]; o.push(i>=p-1?s/p:null);} return o; }
+function boll(v,p,m){ const mid=sma(v,p), up=[], lo=[]; for(let i=0;i<v.length;i++){ if(mid[i]==null){up.push(null);lo.push(null);continue;} let s=0; for(let k=i-p+1;k<=i;k++)s+=(v[k]-mid[i])**2; const sd=Math.sqrt(s/p); up.push(mid[i]+m*sd); lo.push(mid[i]-m*sd);} return {mid,up,lo}; }
+const closes = data.map(d=>d.close);
+const BB = boll(closes, 20, 2);
+
+// fixed scales so bands' width reads as real (no y-zoom while revealing)
+const ups = BB.up.filter(x=>x!=null), los = BB.lo.filter(x=>x!=null);
+const minP = Math.min(...data.map(d=>d.low), ...los) - 6;
+const maxP = Math.max(...data.map(d=>d.high), ...ups) + 8;
+
+// intrabar tick path per candle (seeded)
+function buildTickPath(c){
+  const open=c.open, close=c.close, high=c.high, low=c.low, isUp=close>=open;
+  const upRoom=Math.max(high-open,0.3), downRoom=Math.max(open-low,0.3);
+  const pts=[open]; let p=open;
+  const dip = isUp ? open-downRoom*(0.5+rand()*0.3) : open+upRoom*(0.5+rand()*0.3);
+  for(let i=0;i<8;i++){ p+=(dip-p)*0.18+(rand()-0.5)*((isUp?downRoom:upRoom)*0.10); p=Math.max(low,Math.min(high,p)); pts.push(p); }
+  const ext = isUp ? high : low;
+  for(let i=0;i<8;i++){ p+=(ext-p)*0.12+(rand()-0.5)*((isUp?upRoom:downRoom)*0.10); p=Math.max(low,Math.min(high,p)); pts.push(p); }
+  for(let i=0;i<10;i++){ p+=(close-p)*0.18+(rand()-0.5)*(Math.abs(close-open)*0.12+0.15); p=Math.max(low,Math.min(high,p)); pts.push(p); }
+  pts.push(close); return pts;
+}
+const tickPaths = data.map(buildTickPath);
+
+// ── chart ──
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)' },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+const candle = chart.addSeries(LWC.CandlestickSeries, {
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear,
+  autoscaleInfoProvider: () => ({ priceRange:{ minValue:minP, maxValue:maxP } }),
+});
+const fixedScale = { autoscaleInfoProvider: () => ({ priceRange:{ minValue:minP, maxValue:maxP } }) };
+const bbUp  = chart.addSeries(LWC.LineSeries, { color:C.band, lineWidth:2, priceLineVisible:false, lastValueVisible:false, ...fixedScale });
+const bbLo  = chart.addSeries(LWC.LineSeries, { color:C.band, lineWidth:2, priceLineVisible:false, lastValueVisible:false, ...fixedScale });
+const bbMid = chart.addSeries(LWC.LineSeries, { color:C.band, lineWidth:1, lineStyle:2, priceLineVisible:false, lastValueVisible:false, ...fixedScale });
+
+const allTimes = data.map(d=>d.time);
+candle.setData(allTimes.map(time=>({time})));
+chart.timeScale().fitContent();
+
+const ov = document.getElementById('ov').getContext('2d');
+const pair = (arr, upto) => { const o=[]; for(let i=0;i<=upto;i++){ if(arr[i]!=null) o.push({time:data[i].time, value:+arr[i].toFixed(2)}); } return o; };
+
+// ── overlay drawing ──
+function arrow(x1,y1,x2,y2,color,w){
+  ov.strokeStyle=color; ov.fillStyle=color; ov.lineWidth=w; ov.lineCap='round';
+  ov.beginPath(); ov.moveTo(x1,y1); ov.lineTo(x2,y2); ov.stroke();
+  const a=Math.atan2(y2-y1,x2-x1), hl=15;
+  ov.beginPath(); ov.moveTo(x2,y2);
+  ov.lineTo(x2-hl*Math.cos(a-0.45), y2-hl*Math.sin(a-0.45));
+  ov.lineTo(x2-hl*Math.cos(a+0.45), y2-hl*Math.sin(a+0.45));
+  ov.closePath(); ov.fill();
+}
+function pill(text, cx, cy, bg){
+  ov.font=`800 26px ${FONT}`; const w=ov.measureText(text).width+40, h=46;
+  ov.fillStyle=bg; ov.beginPath(); ov.roundRect(cx-w/2, cy-h/2, w, h, 12); ov.fill();
+  ov.fillStyle='#ffffff'; ov.textAlign='center'; ov.textBaseline='middle'; ov.fillText(text, cx, cy+1);
+}
+function coordsAt(idx){
+  const x = chart.timeScale().timeToCoordinate(data[idx].time);
+  const yU = candle.priceToCoordinate(BB.up[idx]);
+  const yL = candle.priceToCoordinate(BB.lo[idx]);
+  return (x==null||yU==null||yL==null) ? null : { x, yU, yL };
+}
+function drawSqueeze(idx, a){
+  const p = coordsAt(idx); if(!p) return;
+  ov.save(); ov.globalAlpha=a;
+  // inward arrows (converging on the narrow band)
+  arrow(p.x, p.yU-82, p.x, p.yU-10, C.accent, 5);   // top points down
+  arrow(p.x, p.yL+82, p.x, p.yL+10, C.accent, 5);   // bottom points up
+  // direction unknown — "?" in open space beside the squeeze
+  ov.fillStyle=C.accent; ov.font=`800 64px ${FONT}`; ov.textAlign='center'; ov.textBaseline='middle';
+  ov.fillText('?', p.x + 58, (p.yU+p.yL)/2);
+  pill('SQUEEZE FORMING', p.x, p.yU-120, C.dark);
+  ov.restore();
+}
+function drawBigMove(idx, a){
+  const p = coordsAt(idx); if(!p) return;
+  ov.save(); ov.globalAlpha=a;
+  // outward arrows (bands expanding)
+  arrow(p.x, p.yU-12, p.x, p.yU-82, C.bull, 6);     // top points up
+  arrow(p.x, p.yL+12, p.x, p.yL+82, C.bull, 6);     // bottom points down
+  pill('BIG MOVE INCOMING', Math.min(p.x, 1080-180), p.yU-112, C.bull);
+  ov.restore();
+}
+
+// ── frame timeline ──
+const B_CALM = 2, B_EXP = 4, B_LAST = 12, SQ_HOLD = 36, END = 56;
+const segs = [];
+for (let i=0;i<N;i++){
+  if (i === EXP_START) segs.push({ hold:true, len:SQ_HOLD });   // pause on the formed squeeze
+  const len = i < EXP_START ? B_CALM : (i < LAST ? B_EXP : B_LAST);
+  segs.push({ c:i, len });
+}
+segs.push({ end:true, len:END });
+let acc=0; for (const s of segs){ s.start=acc; acc+=s.len; }
+const TOTAL_FRAMES = acc;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+function renderFrame(n){
+  n = ((n % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+  let seg = segs[segs.length-1];
+  for (const s of segs){ if (n >= s.start && n < s.start+s.len){ seg=s; break; } }
+  const isEnd = !!seg.end, isHold = !!seg.hold;
+  const liveIdx = (isEnd||isHold) ? -1 : seg.c;
+  const fullTo  = isEnd ? N-1 : (isHold ? EXP_START-1 : seg.c-1);
+  const frac = (isEnd||isHold) ? 1 : (n - seg.start + 1)/seg.len;
+
+  // candles (whitespace keeps the time slots; chart auto-fits revealed bars)
+  const cArr=[];
+  for (let j=0;j<N;j++){
+    if (j<=fullTo){ const d=data[j]; cArr.push({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close}); }
+    else if (j===liveIdx){
+      const d=data[j], path=tickPaths[j];
+      const ti=Math.max(0,Math.min(path.length-1,Math.floor(frac*(path.length-1))));
+      const slice=path.slice(0,ti+1), cur=slice[slice.length-1];
+      cArr.push({time:d.time,open:d.open,high:+Math.max(d.open,...slice).toFixed(2),low:+Math.min(d.open,...slice).toFixed(2),close:+cur.toFixed(2)});
+    } else cArr.push({time:data[j].time});
+  }
+  candle.setData(cArr);
+  // bands over locked closes only
+  bbUp.setData(pair(BB.up, fullTo)); bbLo.setData(pair(BB.lo, fullTo)); bbMid.setData(pair(BB.mid, fullTo));
+  chart.timeScale().fitContent();
+
+  // overlay
+  ov.clearRect(0,0,1080,1080);
+  const maxRev = isEnd ? N-1 : (isHold ? EXP_START-1 : Math.max(fullTo, liveIdx));
+  if (isEnd){
+    drawBigMove(LAST, 1);
+  } else if (maxRev >= EXP_START){
+    drawBigMove(Math.min(maxRev, LAST), 1);
+  } else if (maxRev >= 24){     // bands narrow enough to call it
+    const a = isHold ? 1 : clamp01((maxRev-24)/4);
+    const SQ_ANCHOR = PRE + Math.floor(SQUEEZE*0.6);   // callout over the calm zone, not the edge
+    drawSqueeze(Math.min(maxRev, SQ_ANCHOR), a);
+  }
+}
+
+window.renderFrame = renderFrame;
+window.TOTAL_FRAMES = TOTAL_FRAMES;
+
+const STILL = /[?&]still/.test(location.search);
+const CAPTURE = /[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady = true;
+});
+setTimeout(()=>{ window.__chartReady = true; }, 80);
+</script>
+</body>
+</html>

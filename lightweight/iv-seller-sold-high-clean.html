@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><title>seller sold high clean</title>
+<style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style></head>
+<body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
+// CLEAN-PLATE of iv-seller-sold-high — geometry only: tall sold bar, short bought-back bar, green gap. No text.
+const ctx=document.getElementById('c').getContext('2d');
+const C={bg:'#FFFFFF',green:'#16C079',greenT:'rgba(22,192,121,0.14)',slate:'#5B6472',zero:'#c6ccd2'};
+const clamp01=x=>Math.max(0,Math.min(1,x)),ease=t=>1-Math.pow(1-clamp01(t),3),A=(n,t,d)=>clamp01((n-t)/d);
+const BASE=820,SX=330,BXX=720,BW=180,SOLD=120,BACK=40,SH=520,SCALE=SH/SOLD,TOTAL_FRAMES=320;
+function renderFrame(n){n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+ const tA=A(n,4,14);ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.zero;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(150,BASE);ctx.lineTo(940,BASE);ctx.stroke();ctx.restore();
+ const sG=ease(A(n,30,55)),sh=SOLD*SCALE*sG;ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.slate;ctx.beginPath();ctx.roundRect(SX-BW/2,BASE-sh,BW,sh,[10,10,0,0]);ctx.fill();ctx.restore();
+ const bG=ease(A(n,130,50)),bh=BACK*SCALE*bG;ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.slate;ctx.beginPath();ctx.roundRect(BXX-BW/2,BASE-bh,BW,bh,[10,10,0,0]);ctx.fill();ctx.restore();
+ const pA=A(n,220,18);if(pA>0){ctx.save();ctx.globalAlpha=pA;const yS=BASE-SOLD*SCALE,yB=BASE-BACK*SCALE;ctx.fillStyle=C.greenT;ctx.fillRect(SX+BW/2,yS,BXX-BW/2-(SX+BW/2),yB-yS);
+  ctx.strokeStyle=C.green;ctx.lineWidth=4;ctx.setLineDash([9,7]);ctx.beginPath();ctx.moveTo(SX+BW/2,yS);ctx.lineTo(BXX-BW/2,yS);ctx.stroke();ctx.setLineDash([]);ctx.restore();}}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Long call payoff diagram (Nifty)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Long-call PAYOFF diagram — P&L vs Nifty price at expiry (the "hockey stick").
+// Modelled on the classic reference: flat RED capped-loss tail → kink at the strike
+// → RED line rising to the break-even zero-cross → GREEN ray shooting off the top
+// (MAX PROFIT UNLIMITED), with a dashed MAX-LOSS arrow pinned at −₹100. Nifty
+// numbers: strike 24,200, premium ₹100, break-even 24,300. Frame-driven (still =
+// full diagram, MP4 = a left→right reveal). No brand chrome.
+
+const ctx = document.getElementById('c').getContext('2d');
+const FONT = "'Sora', -apple-system, sans-serif";
+const C = { green:'#34A260', greenBright:'#16C079', red:'#F03A68', dark:'#131722',
+            sub:'#9aa0a6', axis:'#d9dde1', zero:'#c6ccd2', grayArrow:'#9aa0a6' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+
+// ── inputs ──
+const STRIKE=24200, PREM=100, BE=STRIKE+PREM;   // break-even 24,300
+
+// ── plot mapping (price → x, P&L ₹ → y) ──
+const Pmin=23950, Pmax=24470, xL=235, xR=1010, y0=470, sY=4.35;
+const X = p => xL + (p-Pmin)/(Pmax-Pmin)*(xR-xL);
+const Y = v => y0 - v*sY;
+const yLoss = Y(-PREM);
+
+// payoff polylines
+const redPts   = [[X(Pmin),yLoss],[X(STRIKE),yLoss],[X(BE),Y(0)]];
+const greenPts = [[X(BE),Y(0)],[X(24400),Y(100)]];   // both points lie on the linear payoff
+
+function T(str,x,y,size,color,w,a,b){ ctx.font=`${w||800} ${size}px ${FONT}`;
+  ctx.textAlign=a||'center'; ctx.textBaseline=b||'middle'; ctx.fillStyle=color; ctx.fillText(str,x,y); }
+function dist(p,q){ return Math.hypot(q[0]-p[0], q[1]-p[1]); }
+function pathLen(pts){ let L=0; for(let i=1;i<pts.length;i++) L+=dist(pts[i-1],pts[i]); return L; }
+function revealStroke(pts, frac, color, w, dash){
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineCap=dash?'butt':'round'; ctx.lineJoin='round';
+  if (dash) ctx.setLineDash(dash);
+  let target=frac*pathLen(pts), last=pts[0];
+  ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+  for (let i=1;i<pts.length;i++){ const seg=dist(pts[i-1],pts[i]);
+    if (target>=seg){ ctx.lineTo(pts[i][0],pts[i][1]); last=pts[i]; target-=seg; }
+    else { const t=target/seg, x=lerp(pts[i-1][0],pts[i][0],t), y=lerp(pts[i-1][1],pts[i][1],t);
+      ctx.lineTo(x,y); last=[x,y]; break; } }
+  ctx.stroke(); ctx.restore(); return last;
+}
+function head(x,y,ang,color,hl){ hl=hl||26; ctx.save(); ctx.fillStyle=color;
+  ctx.beginPath(); ctx.moveTo(x,y);
+  ctx.lineTo(x-hl*Math.cos(ang-0.4), y-hl*Math.sin(ang-0.4));
+  ctx.lineTo(x-hl*Math.cos(ang+0.4), y-hl*Math.sin(ang+0.4)); ctx.closePath(); ctx.fill(); ctx.restore(); }
+
+// ── timeline ──
+const TOTAL_FRAMES = 300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,1080,1080);
+
+  const axA=A(n,0,22), redP=ease(A(n,22,74)), mlA=A(n,84,28),
+        greenP=ease(A(n,112,84)), mpA=A(n,182,20), beA=A(n,150,26);
+
+  // axes
+  ctx.save(); ctx.globalAlpha=axA;
+  ctx.strokeStyle=C.axis; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(xL,170); ctx.lineTo(xL,968); ctx.stroke();              // y axis
+  ctx.strokeStyle=C.zero; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(xL,y0); ctx.lineTo(1040,y0); ctx.stroke();               // zero P&L line
+  // x ticks + price labels
+  [24000,24200,24400].forEach(p=>{ const x=X(p);
+    ctx.strokeStyle=C.zero; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x,y0-9); ctx.lineTo(x,y0+9); ctx.stroke();
+    T('₹'+p.toLocaleString('en-IN'), x, y0+44, 30, C.dark, 800); });
+  // y label for max loss level (in the left margin, the dashed arrow points at it)
+  T('−₹'+PREM, 132, yLoss, 30, C.dark, 800, 'right');
+  // axis captions
+  ctx.save(); ctx.translate(118, 560); ctx.rotate(-Math.PI/2); T('PROFIT / LOSS AT EXPIRY', 0,0, 22, C.sub, 700); ctx.restore();
+  T('NIFTY PRICE AT EXPIRY', 620, 1012, 22, C.sub, 700);
+  // subject caption (functional, not brand chrome)
+  T('LONG CALL', 250, 96, 34, C.dark, 800, 'left');
+  ctx.fillStyle='rgba(52,162,96,0.16)'; ctx.beginPath(); ctx.roundRect(150,72,72,48,12); ctx.fill();
+  T('↗', 186, 97, 34, C.green, 800);
+  ctx.restore();
+
+  // RED capped-loss + rise to break-even
+  if (redP>0) revealStroke(redPts, redP, C.red, 9);
+
+  // MAX LOSS — dashed arrow extending left along −₹100, pinned & capped
+  if (mlA>0){ ctx.save(); ctx.globalAlpha=mlA;
+    ctx.strokeStyle=C.red; ctx.lineWidth=5; ctx.setLineDash([10,9]); ctx.lineCap='butt';
+    ctx.beginPath(); ctx.moveTo(X(Pmin),yLoss); ctx.lineTo(162,yLoss); ctx.stroke(); ctx.setLineDash([]);
+    head(156,yLoss, Math.PI, C.red, 22);
+    T('MAX LOSS', 300, yLoss+46, 28, C.red, 800, 'left');
+    ctx.restore(); }
+
+  // GREEN unlimited-upside ray + arrowhead off the top-right
+  if (greenP>0){ const tip=revealStroke(greenPts, greenP, C.greenBright, 10);
+    if (greenP>0.15){ const a=Math.atan2(greenPts[1][1]-greenPts[0][1], greenPts[1][0]-greenPts[0][0]); head(tip[0],tip[1],a,C.greenBright,30); } }
+  if (mpA>0){ ctx.save(); ctx.globalAlpha=mpA;
+    T('MAX PROFIT', 1050, 150, 38, C.green, 800, 'right');
+    T('UNLIMITED', 1050, 198, 38, C.green, 800, 'right');
+    ctx.restore(); }
+
+  // BREAK-EVEN label + pointer to the zero-cross
+  if (beA>0){ ctx.save(); ctx.globalAlpha=beA;
+    T('BREAK-EVEN  ₹'+BE.toLocaleString('en-IN'), 690, 360, 30, C.dark, 800, 'right');
+    ctx.strokeStyle=C.grayArrow; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(700,378); ctx.lineTo(X(BE)-6, y0-14); ctx.stroke();
+    head(X(BE)-4, y0-10, Math.atan2((y0-10)-378, (X(BE)-4)-700), C.grayArrow, 16);
+    ctx.restore(); }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

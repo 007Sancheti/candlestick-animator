@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Price alone vs Price + OI (candles + OI volume)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// OI explainer — price as CANDLES, OI as VOLUME-style bars.
+// Left  = PRICE candles only      → INCOMPLETE PICTURE.
+// Right = PRICE candles + OI bars  → FULLER PICTURE.
+// Side-by-side canvas, frame-driven, VO-paced. No brand chrome.
+
+const ctx = document.getElementById('c').getContext('2d');
+const FONT = "'Sora', -apple-system, sans-serif";
+const C = { bg:'#FFFFFF', up:'#34A260', down:'#F03A68', oi:'#16C079', amber:'#E8932A',
+            grid:'rgba(0,0,0,0.05)', panel:'#fbfbfc', border:'#e6e8eb', dark:'#131722', sub:'#787b86' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+function lcg(s){ s=s>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const R = lcg(9);
+
+function T(str,x,y,size,color,w,a,b){ ctx.font=`${w||800} ${size}px ${FONT}`;
+  ctx.textAlign=a||'center'; ctx.textBaseline=b||'middle'; ctx.fillStyle=color; ctx.fillText(str,x,y); }
+function pill(str, cx, cy, bg, fg, size){ size=size||27; ctx.font=`800 ${size}px ${FONT}`;
+  const w=ctx.measureText(str).width+44, h=size+22;
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 13); ctx.fill();
+  ctx.fillStyle=fg||'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(str, cx, cy+1); }
+
+const L  = {x0:70,  x1:520,  y0:250, y1:830};
+const R1 = {x0:560, x1:1010, y0:250, y1:545};
+const R2 = {x0:560, x1:1010, y0:585, y1:830};
+function panel(box, title, a){
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=C.panel; ctx.beginPath(); ctx.roundRect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,16); ctx.fill();
+  ctx.strokeStyle=C.border; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,16); ctx.stroke();
+  ctx.strokeStyle=C.grid; ctx.lineWidth=1;
+  for (let i=1;i<3;i++){ const y=lerp(box.y0,box.y1,i/3); ctx.beginPath(); ctx.moveTo(box.x0+10,y); ctx.lineTo(box.x1-10,y); ctx.stroke(); }
+  T(title, box.x0+20, box.y0+26, 22, C.sub, 800, 'left');
+  ctx.restore();
+}
+const N = 13;
+function slot(box,i){ const pad=26, w=(box.x1-box.x0-2*pad)/N; return box.x0+pad + w*(i+0.5); }
+function Yv(box,v){ return lerp(box.y1-22, box.y0+42, v); }
+
+function genCandles(trend){
+  const out=[]; let base=trend>0?0.2:0.85;
+  for(let i=0;i<N;i++){ const o=base;
+    let c=Math.min(0.94,Math.max(0.08, o + trend*0.055 + (R()-0.5)*0.16));
+    out.push({o,c,h:Math.min(1,Math.max(o,c)+0.02+R()*0.03), l:Math.max(0,Math.min(o,c)-0.02-R()*0.03)});
+    base=c; }
+  return out;
+}
+const CANDLES = genCandles(1);   // uptrend (mixed red/green, net up)
+const oiH = Array.from({length:N},(_,i)=> 0.25 + (0.85-0.25)*(i/(N-1)) + (R()-0.5)*0.10);
+function drawCandles(box, count, a){
+  ctx.save(); ctx.globalAlpha=a; const bw=(box.x1-box.x0-52)/N*0.66;
+  for (let i=0;i<count && i<N;i++){ const d=CANDLES[i], x=slot(box,i), col=d.c>=d.o?C.up:C.down;
+    ctx.strokeStyle=col; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(x,Yv(box,d.h)); ctx.lineTo(x,Yv(box,d.l)); ctx.stroke();
+    const yo=Yv(box,d.o), yc=Yv(box,d.c); ctx.fillStyle=col;
+    ctx.fillRect(x-bw/2, Math.min(yo,yc), bw, Math.max(7,Math.abs(yc-yo))); }
+  ctx.restore();
+}
+// OI bars coloured by period-over-period change: rising OI = green, falling = red
+function drawBars(box, count, a){
+  ctx.save(); ctx.globalAlpha=a; const bw=(box.x1-box.x0-52)/N*0.6, base=box.y1-22;
+  for (let i=0;i<count && i<N;i++){ const v=clamp01(oiH[i]), x=slot(box,i), top=Yv(box,v);
+    const rising = i===0 ? oiH[0]>=oiH[1] : oiH[i]>=oiH[i-1];
+    ctx.fillStyle = rising ? C.up : C.down;
+    ctx.beginPath(); ctx.roundRect(x-bw/2, top, bw, base-top, [5,5,0,0]); ctx.fill(); }
+  ctx.restore();
+}
+
+const TOTAL_FRAMES = 300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+
+  const headA=A(n,4,14);
+  if (headA>0){ ctx.save(); ctx.globalAlpha=headA; pill('PRICE ALONE   vs   PRICE + OI', 540, 80, C.dark, '#fff', 30); ctx.restore(); }
+
+  const lA=A(n,18,14), rA=A(n,96,14);
+  panel(L, 'PRICE', lA);
+  panel(R1,'PRICE', rA); panel(R2,'OPEN INTEREST', rA);
+
+  if (lA>0) drawCandles(L, Math.round(ease(A(n,20,78))*N), 1);
+  if (rA>0){ drawCandles(R1, Math.round(ease(A(n,100,62))*N), 1); drawBars(R2, Math.round(ease(A(n,140,62))*N), 1); }
+
+  const incA=A(n,100,16), fullA=A(n,210,16), capA=A(n,232,16);
+  if (incA>0){ ctx.save(); ctx.globalAlpha=incA; pill('INCOMPLETE PICTURE', 295, 882, C.amber, '#fff', 25); ctx.restore(); }
+  if (fullA>0){ ctx.save(); ctx.globalAlpha=fullA; pill('FULLER PICTURE', 785, 882, C.oi, '#fff', 25); ctx.restore(); }
+  if (capA>0){ ctx.save(); ctx.globalAlpha=capA; T('OI adds the context that price alone cannot give', 540, 970, 28, C.sub, 700); ctx.restore(); }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

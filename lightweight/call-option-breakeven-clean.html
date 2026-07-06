@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Call option breakeven (clean plate, Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  #ov { position:absolute; left:0; top:0; width:1080px; height:1080px; z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <canvas id="ov" width="1080" height="1080"></canvas>
+</div>
+<script>
+// CLEAN PLATE — same geometry + pacing as call-option-breakeven-animated.html
+// but NO text (no pills/cards/labels/tags/axis tags). Candles + dashed strike +
+// dashed breakeven + grey loss band + green profit zone + the projection path only.
+// For editors who add their own callouts in post.
+
+const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
+            strike:'#7555CB', be:'#34A260',
+            grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rand = lcg(11);
+
+const SPOT0     = 24000;
+const STRIKE    = 24000;
+const PREM      = 50;
+const BREAKEVEN = STRIKE + PREM;
+const PATH_END  = 24035;
+const GREEN_TOP = 24130;
+
+const PRE = 24, FUT = 12;
+const F = PRE - 1, N = PRE + FUT, LAST = N - 1;
+const start = Date.UTC(2024,6,8);
+const times = [];
+for (let i=0;i<N;i++) times.push(new Date(start + i*86400000).toISOString().slice(0,10));
+
+const closes=[]; let pc = SPOT0 - 110, vol = 16;
+for (let i=0;i<=F;i++){
+  vol = Math.max(8, Math.min(42, vol + (rand()-0.5)*12));
+  pc += (SPOT0 - 25 - pc)*0.06 + (rand()-0.5)*vol;
+  closes.push(pc);
+}
+closes[F]=SPOT0;
+const hist=[];
+for (let i=0;i<=F;i++){
+  const o = i===0 ? closes[0]-40 : closes[i-1];
+  const c = closes[i];
+  const body = Math.abs(c-o);
+  const upW = (0.2+rand()*0.5)*body + rand()*rand()*26 + 3;
+  const dnW = (0.2+rand()*0.5)*body + rand()*rand()*26 + 3;
+  const h = Math.max(o,c) + upW;
+  const l = Math.min(o,c) - dnW;
+  hist.push({ time:times[i], open:+o.toFixed(0), high:+h.toFixed(0), low:+l.toFixed(0), close:+c.toFixed(0) });
+}
+const FORKV = SPOT0;
+
+function branch(target, curve){
+  const a=[];
+  for (let i=F;i<=LAST;i++){ const f=(i-F)/(LAST-F);
+    a.push(+(FORKV + (target-FORKV)*curve(f) + (i>F&&i<LAST?(rand()-0.5)*8:0)).toFixed(0)); }
+  a[a.length-1]=target; return a;
+}
+const pathBr = branch(PATH_END, f=>1-(1-f)*(1-f));
+
+function leg(from, to, steps){
+  const span=Math.abs(to-from), a=[];
+  for(let i=1;i<=steps;i++){ const t=i/steps;
+    a.push(from + (to-from)*t + (rand()-0.5)*span*0.10*(1-t)); }
+  a[a.length-1]=to; return a;
+}
+function buildTickPath(c){
+  const isUp=c.close>=c.open, lo=c.low, hi=c.high;
+  const first  = isUp ? lo : hi;
+  const second = isUp ? hi : lo;
+  const raw=[c.open, ...leg(c.open,first,8), ...leg(first,second,11), ...leg(second,c.close,9)];
+  return raw.map(v => +Math.max(lo, Math.min(hi, v)).toFixed(2));
+}
+const tickPaths = hist.map(buildTickPath);
+
+const minP = Math.min(SPOT0, ...hist.map(d=>d.low)) - 70;
+const maxP = GREEN_TOP + 55;
+const fixed = { autoscaleInfoProvider: () => ({ priceRange:{ minValue:minP, maxValue:maxP } }) };
+
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)', scaleMargins:{ top:0.12, bottom:0.08 } },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+const candle = chart.addSeries(LWC.CandlestickSeries, {
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear, priceFormat:{type:'price',precision:0,minMove:1},
+  priceLineVisible:false, lastValueVisible:false, ...fixed });
+const path = chart.addSeries(LWC.LineSeries, { color:C.dark, lineWidth:5, lineStyle:2, priceLineVisible:false, lastValueVisible:false, ...fixed });
+
+const VR = { from:-0.7, to:N-0.3 };
+candle.setData(times.map(time=>({time})));
+chart.timeScale().setVisibleLogicalRange(VR);
+
+const ov = document.getElementById('ov').getContext('2d');
+const xAt = i => chart.timeScale().timeToCoordinate(times[i]);
+const yAt = v => candle.priceToCoordinate(v);
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const RAX = 955;
+
+function dashed(y, color){ ov.strokeStyle=color; ov.lineWidth=2; ov.setLineDash([7,6]);
+  ov.beginPath(); ov.moveTo(0,y); ov.lineTo(RAX,y); ov.stroke(); ov.setLineDash([]); }
+function revealLine(values, baseIdx, count){
+  const out=[]; const lead=Math.min(values.length-1, count);
+  const full=Math.floor(lead), frac=lead-full;
+  for (let k=0;k<=full;k++) out.push({time:times[baseIdx+k], value:values[k]});
+  if (frac>0 && full+1<values.length) out.push({time:times[baseIdx+full+1], value:+lerp(values[full],values[full+1],frac).toFixed(1)});
+  return out;
+}
+
+const PER = 9;
+const B1 = (F+1)*PER, B2=120, B3=120, B4=156;
+const T1=0, T2=T1+B1, T3=T2+B2, T4=T3+B3;
+const TOTAL_FRAMES = T4+B4;
+
+function renderFrame(n){
+  n = ((n % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+  const built  = n >= T2;
+  const liveC  = Math.min(F, Math.floor(n / PER));
+  const liveFrac = clamp01((n - liveC*PER + 1) / PER);
+  const pathFrac = clamp01((n - (T2+10)) / (B2-22));
+  const strikeA = clamp01((n - (B1-30))/14);
+  const beA     = clamp01((n - (T3+6))/14);
+  const greyA   = clamp01((n - (T3+58))/18);
+  const greenA  = clamp01((n - (T4+34))/18);
+
+  const cArr=[];
+  for (let j=0;j<N;j++){
+    if (j>F){ cArr.push({time:times[j]}); continue; }
+    if (built || j<liveC){ cArr.push(hist[j]); }
+    else if (j===liveC){
+      const d=hist[j], tp=tickPaths[j];
+      const fpos=liveFrac*(tp.length-1), ti=Math.floor(fpos), tf=fpos-ti;
+      const cur=lerp(tp[ti], tp[Math.min(tp.length-1,ti+1)], tf);
+      const slice=tp.slice(0,ti+1).concat(cur);
+      cArr.push({time:d.time, open:d.open, high:+Math.max(d.open,...slice).toFixed(1), low:+Math.min(d.open,...slice).toFixed(1), close:+cur.toFixed(1)});
+    } else cArr.push({time:times[j]});
+  }
+  candle.setData(cArr);
+  path.setData(pathFrac>0 ? revealLine(pathBr, F, 1+pathFrac*(LAST-F)) : []);
+  chart.timeScale().setVisibleLogicalRange(VR);
+
+  ov.clearRect(0,0,1080,1080);
+  const yS = yAt(STRIKE), yB = yAt(BREAKEVEN), yG = yAt(GREEN_TOP);
+
+  if (greenA>0 && yB!=null && yG!=null){ ov.save(); ov.globalAlpha=greenA*0.5;
+    ov.fillStyle='rgba(52,162,96,0.16)'; ov.fillRect(0, yG, RAX, yB-yG); ov.restore(); }
+  if (greyA>0 && yS!=null && yB!=null){ ov.save(); ov.globalAlpha=greyA;
+    ov.fillStyle='rgba(120,123,134,0.20)'; ov.fillRect(0, yB, RAX, yS-yB); ov.restore(); }
+  if (strikeA>0 && yS!=null){ ov.save(); ov.globalAlpha=strikeA; dashed(yS, C.strike); ov.restore(); }
+  if (beA>0 && yB!=null){ ov.save(); ov.globalAlpha=beA; dashed(yB, C.be); ov.restore(); }
+}
+
+window.renderFrame = renderFrame;
+window.TOTAL_FRAMES = TOTAL_FRAMES;
+
+const STILL = /[?&]still/.test(location.search);
+const CAPTURE = /[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady = true;
+});
+setTimeout(()=>{ window.__chartReady = true; }, 80);
+</script>
+</body>
+</html>

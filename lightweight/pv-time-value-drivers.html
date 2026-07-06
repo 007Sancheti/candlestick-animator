@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — What drives time value</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 6 — more time = more time value; higher volatility = more time value.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',blue:'#3B7DDD',blueDk:'#2C63B8',purple:'#7555CB',dark:'#131722',sub:'#787b86',track:'#eceef1'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d);
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+function cal(cx,cy,dots,a){ctx.save();ctx.globalAlpha=a;const w=150,h=120,x=cx-w/2,y=cy-h/2;
+  ctx.fillStyle='#fff';ctx.strokeStyle=C.dark;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x,y,w,h,12);ctx.fill();ctx.stroke();
+  ctx.fillStyle=C.purple;ctx.beginPath();ctx.roundRect(x,y,w,32,[12,12,0,0]);ctx.fill();
+  ctx.fillStyle=C.dark;ctx.fillRect(x+26,y-9,9,18);ctx.fillRect(x+w-35,y-9,9,18);
+  ctx.fillStyle=C.sub;for(let i=0;i<dots;i++){const c=i%5,r=Math.floor(i/5);ctx.beginPath();ctx.arc(x+30+c*24,y+58+r*22,5,0,7);ctx.fill();}
+  ctx.restore();}
+const TOTAL_FRAMES=320;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('WHAT DRIVES TIME VALUE',540,72,C.dark,'#fff',26);ctx.restore();}
+  const base=640;
+  // left: many days, tall bar
+  const lA=A(n,30,16);
+  if(lA>0){cal(270,200,15,lA);ctx.save();ctx.globalAlpha=lA;const h=ease(A(n,50,50))*330;
+    ctx.fillStyle=C.blue;ctx.beginPath();ctx.roundRect(270-70,base-h,140,h,[10,10,0,0]);ctx.fill();
+    T('MANY DAYS LEFT',270,base+34,24,C.dark,800);T('more time value',270,base+66,22,C.sub,700);ctx.restore();}
+  // right: few days, short bar
+  const rA=A(n,120,16);
+  if(rA>0){cal(810,200,3,rA);ctx.save();ctx.globalAlpha=rA;const h=ease(A(n,140,50))*120;
+    ctx.fillStyle=C.blue;ctx.beginPath();ctx.roundRect(810-70,base-h,140,h,[10,10,0,0]);ctx.fill();
+    T('FEW DAYS LEFT',810,base+34,24,C.dark,800);T('less time value',810,base+66,22,C.sub,700);ctx.restore();}
+  // volatility meter (bottom)
+  const vA=A(n,210,16);
+  if(vA>0){ctx.save();ctx.globalAlpha=vA;const mx=200,mw=680,my=860;
+    ctx.fillStyle=C.track;ctx.beginPath();ctx.roundRect(mx,my,mw,30,15);ctx.fill();
+    const fill=ease(A(n,230,60))*mw;ctx.fillStyle=C.purple;ctx.beginPath();ctx.roundRect(mx,my,fill,30,15);ctx.fill();
+    T('HIGHER VOLATILITY  →  MORE TIME VALUE',540,925,26,C.purple,800);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Evening Star - Valid (Clear Gap)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 1080px;
+    height: 1080px;
+    background: #ffffff;
+    overflow: hidden;
+    font-family: -apple-system, 'Trebuchet MS', sans-serif;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1080"></canvas>
+<script>
+const W = 1080, H = 1080;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const TV = {
+  bg:      '#ffffff',
+  gridLine:'#f0f3fa',
+  up:      '#34A260',
+  down:    '#F03A68',
+  muted:   '#b2b5be',
+  dark:    '#131722',
+};
+
+// Valid Evening Star: candle 2 CLEARLY gaps up above candle 1 close
+// Gap is visible and unambiguous
+const CANDLES = [
+  { o:376, h:534, l:368, c:520, label:'1' }, // large green - c1 close = 520
+  { o:548, h:582, l:534, c:528, label:'2' }, // red star gaps UP - open 548 well above c1 close 520
+  { o:534, h:548, l:362, c:378, label:'3' }, // large red gaps down, closes deep into c1
+];
+
+const PAD_TOP = 200, PAD_BOTTOM = 220;
+const chartH = H - PAD_TOP - PAD_BOTTOM;
+const CANDLE_W = 168;
+const CX = [220, 540, 860];
+
+const allPrices = CANDLES.flatMap(c => [c.h, c.l]);
+let minP = Math.min(...allPrices);
+let maxP = Math.max(...allPrices);
+const range = maxP - minP;
+minP -= range * 0.10;
+maxP += range * 0.12;
+
+function pY(p) { return PAD_TOP + (1 - (p - minP) / (maxP - minP)) * chartH; }
+
+function drawBackground() {
+  ctx.fillStyle = TV.bg;
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i <= 6; i++) {
+    const p = minP + (maxP - minP) * (i / 6);
+    const y = pY(p);
+    ctx.strokeStyle = TV.gridLine; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(60, y); ctx.lineTo(W - 60, y); ctx.stroke();
+  }
+}
+
+function buildTickPath(c) {
+  const open = c.o, close = c.c, high = c.h, low = c.l;
+  const isUp = close >= open;
+  const upRoom = Math.max(high - open, 0.5);
+  const downRoom = Math.max(open - low, 0.5);
+  const pts = [open]; let price = open;
+  if (isUp) {
+    const dip = open - downRoom * (0.55 + Math.random() * 0.35);
+    for (let i = 0; i < 22; i++) { price += (dip-price)*0.14+(Math.random()-0.5)*(downRoom*0.09); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    const r1 = open + upRoom * (0.72 + Math.random() * 0.2);
+    for (let i = 0; i < 28; i++) { price += (r1-price)*0.09+(Math.random()-0.41)*(upRoom*0.11); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i = 0; i < 12; i++) { price += (Math.random()-0.5)*(upRoom*0.05); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i = 0; i < 12; i++) { price += (high-price)*0.10+(Math.random()-0.44)*(upRoom*0.07); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i = 0; i < 16; i++) { price += (close-price)*0.14+(Math.random()-0.5)*(upRoom*0.04); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+  } else {
+    const pop = open + upRoom * (0.55 + Math.random() * 0.35);
+    for (let i = 0; i < 16; i++) { price += (pop-price)*0.15+(Math.random()-0.44)*(upRoom*0.10); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    const s1 = open - downRoom * (0.65 + Math.random() * 0.2);
+    for (let i = 0; i < 26; i++) { price += (s1-price)*0.10+(Math.random()-0.55)*(downRoom*0.11); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    const ret = price + downRoom * 0.12;
+    for (let i = 0; i < 10; i++) { price += (ret-price)*0.11+(Math.random()-0.48)*(downRoom*0.07); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i = 0; i < 14; i++) { price += (low-price)*0.10+(Math.random()-0.52)*(downRoom*0.07); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+    for (let i = 0; i < 16; i++) { price += (close-price)*0.14+(Math.random()-0.5)*(downRoom*0.04); price=Math.max(low,Math.min(high,price)); pts.push(price); }
+  }
+  pts.push(close); return pts;
+}
+
+let tickPaths = CANDLES.map(c => buildTickPath(c));
+
+// Gap zone drawn between c1 close and c2 open
+function drawGapZone() {
+  const gapBot = pY(CANDLES[0].c); // c1 close = 520
+  const gapTop = pY(CANDLES[1].o); // c2 open = 548
+  ctx.fillStyle = 'rgba(52,162,96,0.10)';
+  ctx.fillRect(CX[0] + CANDLE_W/2 + 10, gapTop, CX[1] - CX[0] - CANDLE_W - 20, gapBot - gapTop);
+  ctx.strokeStyle = TV.up; ctx.lineWidth = 1.2; ctx.setLineDash([5,4]); ctx.globalAlpha = 0.5;
+  ctx.beginPath(); ctx.moveTo(CX[0] + CANDLE_W/2 + 10, gapTop); ctx.lineTo(CX[1] - CANDLE_W/2 - 10, gapTop); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(CX[0] + CANDLE_W/2 + 10, gapBot); ctx.lineTo(CX[1] - CANDLE_W/2 - 10, gapBot); ctx.stroke();
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  // Gap label
+  const midX = (CX[0] + CX[1]) / 2;
+  const midY = (gapTop + gapBot) / 2 + 6;
+  ctx.fillStyle = TV.up;
+  ctx.font = '600 18px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('GAP UP', midX, midY);
+}
+
+function drawFinished(c, i, showGap) {
+  const x = CX[i], isUp = c.c >= c.o, color = isUp ? TV.up : TV.down;
+  const bTop = pY(Math.max(c.o,c.c)), bBot = pY(Math.min(c.o,c.c));
+  const bH = Math.max(bBot-bTop, 3);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, pY(c.h)); ctx.lineTo(x, pY(c.l)); ctx.stroke();
+  ctx.fillStyle = color; ctx.fillRect(x-CANDLE_W/2, bTop, CANDLE_W, bH);
+  ctx.fillStyle = TV.muted; ctx.font = '500 22px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(c.label, x-CANDLE_W/2-18, pY(c.h)-10);
+  if (showGap && i === 1) drawGapZone();
+}
+
+function drawLive(c, i, tickIdx, showGap) {
+  const path = tickPaths[i], slice = path.slice(0, tickIdx+1);
+  if (slice.length < 1) return;
+  const x = CX[i], open = c.o;
+  const current = slice[slice.length-1];
+  const high = Math.max(...slice,open), low = Math.min(...slice,open);
+  const isUp = current >= open, color = isUp ? TV.up : TV.down;
+  const openY = pY(open), closeY = pY(current);
+  const bTop = Math.min(openY,closeY), bBot = Math.max(openY,closeY);
+  const bH = Math.max(bBot-bTop, 2);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, pY(high)); ctx.lineTo(x, pY(low)); ctx.stroke();
+  ctx.fillStyle = color; ctx.fillRect(x-CANDLE_W/2, bTop, CANDLE_W, bH);
+  ctx.fillStyle = TV.muted; ctx.font = '500 22px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(c.label, x-CANDLE_W/2-18, pY(c.h)-10);
+  if (showGap && i === 1) drawGapZone();
+}
+
+// Bottom label
+function drawLabel() {
+  const lx = W/2, ly = H - 60;
+  ctx.fillStyle = TV.up;
+  ctx.beginPath(); ctx.roundRect(lx - 200, ly - 28, 400, 44, 8); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.font = '600 20px -apple-system, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('VALID — CLEAR GAP UP', lx, ly);
+}
+
+const TICK_MS = 34, CANDLE_PAUSE = 320, END_PAUSE = 2600, LOOP_GAP = 800;
+let state = 'playing', currentCandle = 0, currentTick = 0;
+let finishedCandles = [], lastTickTime = 0, pauseUntil = 0, endPauseStart = 0;
+
+function resetAnim() {
+  tickPaths = CANDLES.map(c => buildTickPath(c));
+  currentCandle=0; currentTick=0; finishedCandles=[]; state='playing';
+}
+
+function animate(ts) {
+  if (state==='end_pause') {
+    if (ts-endPauseStart>END_PAUSE+LOOP_GAP) { resetAnim(); lastTickTime=ts; }
+    requestAnimationFrame(animate); return;
+  }
+  if (state==='candle_pause') {
+    if (ts>=pauseUntil) { currentCandle++; currentTick=0; state='playing'; }
+    drawBackground();
+    finishedCandles.forEach(i => drawFinished(CANDLES[i], i, true));
+    drawLabel();
+    requestAnimationFrame(animate); return;
+  }
+  if (ts-lastTickTime<TICK_MS) { requestAnimationFrame(animate); return; }
+  lastTickTime = ts;
+  if (currentCandle>=CANDLES.length) { state='end_pause'; endPauseStart=ts; requestAnimationFrame(animate); return; }
+  const path = tickPaths[currentCandle];
+  drawBackground();
+  finishedCandles.forEach(i => drawFinished(CANDLES[i], i, true));
+  drawLive(CANDLES[currentCandle], currentCandle, currentTick, true);
+  drawLabel();
+  currentTick++;
+  if (currentTick>=path.length) { finishedCandles.push(currentCandle); state='candle_pause'; pauseUntil=ts+CANDLE_PAUSE; }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

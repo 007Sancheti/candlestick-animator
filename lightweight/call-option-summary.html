@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Call option summary card (animated)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Call-option one-line summary (pure canvas, frame-driven).
+// VO: "A call option is a bet that the market goes up, with your downside capped
+//      from day one."
+// Visual: title card → tall GREEN arrow shooting up (UNLIMITED UPSIDE) → hard RED
+// floor line (MAXIMUM LOSS = PREMIUM PAID) → hold the contrast (chevrons imply ∞).
+// No brand chrome. Brand palette only.
+
+const ctx = document.getElementById('c').getContext('2d');
+const FONT = "'Sora', -apple-system, sans-serif";
+const C = { bg:'#FFFFFF', green:'#16C079', greenDk:'#34A260', greenT:'rgba(22,192,121,0.08)',
+            red:'#F03A68', redT:'rgba(240,58,104,0.10)', dark:'#131722', sub:'#787b86', purple:'#7555CB' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+
+function T(str,x,y,size,color,w,a,b){ ctx.font=`${w||800} ${size}px ${FONT}`;
+  ctx.textAlign=a||'center'; ctx.textBaseline=b||'middle'; ctx.fillStyle=color; ctx.fillText(str,x,y); }
+function pill(str, cx, cy, bg, fg, size){ size=size||27; ctx.font=`800 ${size}px ${FONT}`;
+  const w=ctx.measureText(str).width+46, h=size+24;
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 14); ctx.fill();
+  ctx.fillStyle=fg||'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(str, cx, cy+1); }
+
+const FLOORY = 880, ARROW_X = 372, ARROW_TOP = 362, SHAFT = 50;
+
+function upArrow(topY, a){
+  ctx.save(); ctx.globalAlpha=a;
+  // faint upside column behind the shaft
+  ctx.fillStyle=C.greenT; ctx.fillRect(ARROW_X-90, topY-40, 180, FLOORY-(topY-40));
+  ctx.fillStyle=C.green; ctx.strokeStyle=C.green; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.lineWidth=SHAFT; ctx.beginPath(); ctx.moveTo(ARROW_X, FLOORY-8); ctx.lineTo(ARROW_X, topY+30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ARROW_X, topY-30); ctx.lineTo(ARROW_X-78, topY+58); ctx.lineTo(ARROW_X+78, topY+58); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function chevrons(topY, a, phase){
+  ctx.save(); ctx.strokeStyle=C.green; ctx.lineWidth=10; ctx.lineCap='round'; ctx.lineJoin='round';
+  for (let i=0;i<3;i++){
+    const off = ((phase + i*0.34) % 1);
+    const y = topY-70 - off*150;
+    ctx.globalAlpha = a * (1-off) * 0.9;
+    ctx.beginPath(); ctx.moveTo(ARROW_X-40, y+34); ctx.lineTo(ARROW_X, y); ctx.lineTo(ARROW_X+40, y+34); ctx.stroke();
+  }
+  ctx.restore();
+}
+function floor(prog, a){
+  ctx.save(); ctx.globalAlpha=a;
+  const x0=120, x1=lerp(x0, 960, prog);
+  // faint loss zone below the floor
+  ctx.fillStyle=C.redT; ctx.fillRect(x0, FLOORY, x1-x0, 80);
+  ctx.strokeStyle=C.red; ctx.lineWidth=16; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x0, FLOORY); ctx.lineTo(x1, FLOORY); ctx.stroke();
+  // little end caps (a "hard" floor)
+  if (prog>0.96){ ctx.fillStyle=C.red; ctx.fillRect(x0-4, FLOORY-22, 12, 44); ctx.fillRect(x1-8, FLOORY-22, 12, 44); }
+  ctx.restore();
+}
+
+// ── timeline (frames @30fps) ──
+const P_TITLE=54, P_ARROW=102, P_FLOOR=84, P_HOLD=78;
+const T_ARROW=P_TITLE, T_FLOOR=T_ARROW+P_ARROW, T_HOLD=T_FLOOR+P_FLOOR;
+const TOTAL_FRAMES = T_HOLD+P_HOLD;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+
+  // title card (persists)
+  const tA=A(n,4,16);
+  ctx.save(); ctx.globalAlpha=tA;
+  T('CALL OPTION', 540, 138, 78, C.dark, 800);
+  ctx.font=`800 40px ${FONT}`; ctx.textBaseline='middle';
+  // "= MARKET GOES " + "UP" (UP in green)
+  const a='= MARKET GOES ', b='UP';
+  const wa=ctx.measureText(a).width, wb=ctx.measureText(b).width, x0=540-(wa+wb)/2;
+  ctx.textAlign='left'; ctx.fillStyle=C.dark; ctx.fillText(a, x0, 214);
+  ctx.fillStyle=C.green; ctx.fillText(b, x0+wa, 214);
+  ctx.restore();
+  pill('DOWNSIDE CAPPED FROM DAY ONE', 540, 270, C.dark, '#fff', 24*tA);
+
+  // arrow (grows up)
+  const arrA=A(n,T_ARROW,16);
+  if (arrA>0){
+    const prog=ease(A(n,T_ARROW+4, P_ARROW-10));
+    const topY=lerp(FLOORY-30, ARROW_TOP, prog);
+    upArrow(topY, arrA);
+    // upside label, right of the arrow
+    const lA=A(n,T_ARROW+50,16)*arrA;
+    if (lA>0){ ctx.save(); ctx.globalAlpha=lA;
+      T('UNLIMITED', 730, 470, 52, C.greenDk, 800, 'center');
+      T('UPSIDE', 730, 530, 52, C.greenDk, 800, 'center');
+      T('POTENTIAL', 730, 590, 52, C.greenDk, 800, 'center');
+      ctx.restore(); }
+  }
+
+  // floor line (hard, capped)
+  const flA=A(n,T_FLOOR,16);
+  if (flA>0){
+    const prog=ease(A(n,T_FLOOR+2, P_FLOOR-10));
+    floor(prog, flA);
+    const lA=A(n,T_FLOOR+44,16)*flA;
+    if (lA>0){ ctx.save(); ctx.globalAlpha=lA;
+      pill('MAXIMUM LOSS  =  PREMIUM PAID', 540, 968, C.red, '#fff', 30);
+      ctx.restore(); }
+  }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

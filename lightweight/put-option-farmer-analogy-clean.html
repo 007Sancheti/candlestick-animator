@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Put option farmer analogy (clean plate, no text)</title>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// CLEAN-PLATE of put-option-farmer-analogy.html — same 7-scene VO pacing, NO text.
+// Icons + motion only: wheat field + (blank) price tag → red down arrow → coin
+// slides farmer→trader → tag turns red (crash) → green protected bar grows → red
+// loss bar grows → both held. Editors add every caption/number in post.
+
+const ctx = document.getElementById('c').getContext('2d');
+const C = { bg:'#FFFFFF', wheat:'#E0A93B', wheatLite:'#F0C766', grain:'#C9882A',
+            soil:'#9C7A55', soilDark:'#7A5E40', green:'#16C079', red:'#F03A68',
+            purple:'#7555CB', dark:'#131722', gold:'#E8B23A' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+
+function field(cx, cy, s, a){
+  ctx.save(); ctx.globalAlpha=a; const d=s*0.30;
+  const t=[cx,cy-s*0.5], r=[cx+s,cy], b=[cx,cy+s*0.5], l=[cx-s,cy];
+  ctx.fillStyle=C.soilDark; ctx.beginPath(); ctx.moveTo(l[0],l[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(b[0],b[1]+d); ctx.lineTo(l[0],l[1]+d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.soil;     ctx.beginPath(); ctx.moveTo(r[0],r[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(b[0],b[1]+d); ctx.lineTo(r[0],r[1]+d); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=C.wheat; ctx.beginPath(); ctx.moveTo(t[0],t[1]); ctx.lineTo(r[0],r[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(l[0],l[1]); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(t[0],t[1]); ctx.lineTo(r[0],r[1]); ctx.lineTo(cx,cy); ctx.lineTo(l[0],l[1]); ctx.closePath(); ctx.fill();
+  const stalks=[[-0.30,-0.05],[-0.05,-0.18],[0.22,-0.06],[-0.42,0.12],[0.40,0.10],[0.05,0.16],[-0.16,0.04],[0.30,-0.20]];
+  for (const [u,v] of stalks){ const sx=cx+u*s, sy=cy+v*s*0.5;
+    ctx.strokeStyle=C.grain; ctx.lineWidth=5; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(sx,sy-40); ctx.stroke();
+    ctx.fillStyle=C.wheatLite; ctx.beginPath(); ctx.ellipse(sx,sy-48,8,16,0,0,7); ctx.fill(); }
+  ctx.restore();
+}
+function tagBlank(cx, cy, a, bg, pop){
+  ctx.save(); ctx.globalAlpha=a; const sc=pop||1; ctx.translate(cx,cy); ctx.scale(sc,sc); ctx.translate(-cx,-cy);
+  const w=230, h=64; ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 14); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx-w/2+22, cy, 7, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function person(cx, footY, color, a){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle=color;
+  ctx.beginPath(); ctx.arc(cx, footY-118, 30, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx-44, footY); ctx.quadraticCurveTo(cx, footY-104, cx+44, footY); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function coin(cx, cy, a){ const r=42;
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=C.gold; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,r-7,0,7); ctx.stroke();
+  ctx.restore();
+}
+function arrowDown(cx, y1, y2, a, color){ ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=color; ctx.fillStyle=color;
+  ctx.lineWidth=10; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(cx,y1); ctx.lineTo(cx,y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,y2+4); ctx.lineTo(cx-26,y2-30); ctx.lineTo(cx+26,y2-30); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function bar(cx, baseY, w, h, color, a){
+  ctx.save(); ctx.globalAlpha=a; ctx.fillStyle=color; ctx.beginPath(); ctx.roundRect(cx-w/2, baseY-h, w, h, 12); ctx.fill(); ctx.restore(); }
+
+const S1=100,S2=90,S3=135,S4=105,S5=165,S6=120,S7=135;
+const T1=0,T2=T1+S1,T3=T2+S2,T4=T3+S3,T5=T4+S4,T6=T5+S5,T7=T6+S6;
+const TOTAL_FRAMES=T7+S7;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+
+  const pA = A(n,8,18) * (1 - A(n, T5-16, 26));
+  if (pA>0){
+    field(540, 470, 178, pA);
+    const crashed = n >= T4+30;
+    const pop = 1 + 0.14*Math.max(0, 1 - Math.abs(n-(T4+30))/10);
+    tagBlank(540, 200, A(n,22,16)*pA, crashed?C.red:C.dark, pop);
+  }
+  const a2 = A(n,T2+8,14) * (1 - A(n,T3-6,12));
+  if (a2>0) arrowDown(820, 330, 470, a2, C.red);
+  const a3 = A(n,T3+4,14) * (1 - A(n,T4-6,12));
+  if (a3>0){
+    person(330, 840, C.dark, a3); person(760, 840, C.purple, a3);
+    const tc = ease(A(n,T3+24,72));
+    coin(lerp(372,716,tc), 720 - Math.sin(tc*Math.PI)*70, a3);
+  }
+
+  const aB = A(n, T5+6, 20);
+  if (aB>0){
+    const baseY=730;
+    const gH = ease(A(n,T5+10,70))*350;
+    const rH = ease(A(n,T6+8,46))*60;
+    bar(350, baseY, 150, gH, C.green, aB);
+    if (n>=T6) bar(730, baseY, 150, rH, C.red, A(n,T6+4,16));
+  }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Weekend theta question (clean plate)</title>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// CLEAN-PLATE of pv-weekend-theta-question — week cells (open dot / closed lock) + weekend
+// bracket + hovering "?". No word labels. Editors caption. White bg.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',red:'#F03A68',purple:'#7555CB',sub:'#787b86',border:'#e6e8eb',closed:'#eceef1',closedB:'#d9dde1'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), A=(n,t,d)=>clamp01((n-t)/d);
+function T(s,x,y,sz,col,w){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+const X0=106, CW=120, GAP=4, ROWY=330, CH=160;
+function dayCell(i,a){ const x=X0+i*(CW+GAP), closed=i>=5;
+  ctx.save();ctx.globalAlpha=a;
+  ctx.fillStyle=closed?C.closed:'#fff';ctx.beginPath();ctx.roundRect(x,ROWY,CW,CH,14);ctx.fill();
+  ctx.strokeStyle=closed?C.closedB:C.border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,ROWY,CW,CH,14);ctx.stroke();
+  if(closed){ T('🔒',x+CW/2,ROWY+CH/2,38,C.sub,800); }
+  else { ctx.fillStyle=C.green;ctx.beginPath();ctx.arc(x+CW/2,ROWY+CH/2,11,0,7);ctx.fill(); }
+  ctx.restore();
+}
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  for(let i=0;i<7;i++){ const a=A(n,30+i*12,14); if(a>0) dayCell(i,a); }
+  const wA=A(n,150,16);
+  if(wA>0){ const wx=X0+5*(CW+GAP)-6, ww=2*CW+GAP+12;
+    ctx.save();ctx.globalAlpha=wA;ctx.strokeStyle=C.red;ctx.lineWidth=4;ctx.setLineDash([8,7]);
+    ctx.beginPath();ctx.roundRect(wx,ROWY-10,ww,CH+20,16);ctx.stroke();ctx.setLineDash([]);ctx.restore(); }
+  const qA=A(n,210,16);
+  if(qA>0){ const s=1+0.06*Math.sin(n*0.14);ctx.save();ctx.globalAlpha=qA;ctx.translate(540,700);ctx.scale(s,s);T('?',0,0,150,C.purple,800);ctx.restore(); }
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

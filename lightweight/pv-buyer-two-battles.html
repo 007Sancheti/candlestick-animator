@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Buyer's two battles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 10 — buyer must clear TWO gates: correct DIRECTION + fast enough before TIME runs out.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',blue:'#3B7DDD',red:'#F03A68',dark:'#131722',sub:'#787b86',card:'#f6f7f9',border:'#e6e8eb'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), A=(n,t,d)=>clamp01((n-t)/d);
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+function card(box,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=C.card;ctx.beginPath();ctx.roundRect(box.x,box.y,box.w,box.h,22);ctx.fill();
+  ctx.strokeStyle=C.border;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(box.x,box.y,box.w,box.h,22);ctx.stroke();ctx.restore();}
+function arrowUR(cx,cy,s,col,a){ctx.save();ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=14;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(cx-s,cy+s);ctx.lineTo(cx+s*0.6,cy-s*0.6);ctx.stroke();
+  const ang=Math.atan2(-s*0.6-(s),(s*0.6)-(-s));ctx.beginPath();ctx.moveTo(cx+s*0.6,cy-s*0.6);
+  ctx.lineTo(cx+s*0.6-34*Math.cos(ang-0.5),cy-s*0.6-34*Math.sin(ang-0.5));
+  ctx.lineTo(cx+s*0.6-34*Math.cos(ang+0.5),cy-s*0.6-34*Math.sin(ang+0.5));ctx.closePath();ctx.fill();ctx.restore();}
+function clock(cx,cy,r,col,a){ctx.save();ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.lineWidth=12;
+  ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke();ctx.lineWidth=10;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx,cy-r*0.55);ctx.moveTo(cx,cy);ctx.lineTo(cx+r*0.45,cy+r*0.2);ctx.stroke();ctx.restore();}
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill("A BUYER'S TWO BATTLES",540,80,C.dark,'#fff',28);ctx.restore();}
+  const L={x:90,y:230,w:430,h:520}, Rr={x:560,y:230,w:430,h:520};
+  const aL=A(n,30,16), aR=A(n,110,16);
+  if(aL>0){card(L,aL);ctx.save();ctx.globalAlpha=aL;pill('BATTLE 1',L.x+L.w/2,L.y+62,C.blue,'#fff',24);
+    arrowUR(L.x+L.w/2,L.y+250,90,C.greenDk,aL);
+    T('CORRECT',L.x+L.w/2,L.y+400,40,C.dark,800);T('DIRECTION',L.x+L.w/2,L.y+446,40,C.dark,800);ctx.restore();}
+  if(aR>0){card(Rr,aR);ctx.save();ctx.globalAlpha=aR;pill('BATTLE 2',Rr.x+Rr.w/2,Rr.y+62,C.red,'#fff',24);
+    clock(Rr.x+Rr.w/2,Rr.y+250,86,C.red,aR);
+    T('FAST ENOUGH',Rr.x+Rr.w/2,Rr.y+400,40,C.dark,800);T('BEFORE TIME RUNS OUT',Rr.x+Rr.w/2,Rr.y+446,30,C.dark,800);ctx.restore();}
+  const bA=A(n,200,16);
+  if(bA>0){ctx.save();ctx.globalAlpha=bA;pill('BOTH MUST ALIGN FOR THE BUYER TO PROFIT',540,860,C.dark,'#fff',28);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

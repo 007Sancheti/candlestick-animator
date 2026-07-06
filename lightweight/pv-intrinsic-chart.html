@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Intrinsic value 200 points</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 3 — call ITM by 200. Nifty 22,000 (solid), strike 21,800 (dashed), 200-pt gap = intrinsic.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',greenT:'rgba(22,192,121,0.18)',strike:'#7555CB',dark:'#131722',sub:'#787b86'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+const Pmin=21660,Pmax=22120,PX0=120,PX1=700,Y0=210,Y1=880;
+const Y=p=>lerp(Y1,Y0,(p-Pmin)/(Pmax-Pmin));
+const SPOT=22000,STR=21800;
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('INTRINSIC VALUE = WORTH IF EXERCISED NOW',540,76,C.dark,'#fff',24);ctx.restore();}
+  const yS=Y(SPOT), yK=Y(STR);
+  // green gap fill (grows)
+  const fillA=ease(A(n,80,40));
+  if(fillA>0){ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.greenT;ctx.fillRect(PX0, yS, (PX1-PX0)*fillA, yK-yS);ctx.restore();}
+  // spot line
+  const sA=A(n,20,16);
+  if(sA>0){ctx.save();ctx.globalAlpha=sA;ctx.strokeStyle=C.dark;ctx.lineWidth=5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(PX0,yS);ctx.lineTo(PX1,yS);ctx.stroke();
+    T('NIFTY  22,000',PX0,yS-22,28,C.dark,800,'left');ctx.restore();}
+  // strike dashed
+  const kA=A(n,46,16);
+  if(kA>0){ctx.save();ctx.globalAlpha=kA;ctx.strokeStyle=C.strike;ctx.lineWidth=4;ctx.setLineDash([10,8]);
+    ctx.beginPath();ctx.moveTo(PX0,yK);ctx.lineTo(PX1,yK);ctx.stroke();ctx.setLineDash([]);
+    T('STRIKE  21,800',PX0,yK+30,28,C.strike,800,'left');ctx.restore();}
+  // gap label
+  const gA=A(n,120,16);
+  if(gA>0){ctx.save();ctx.globalAlpha=gA;T('200 pts',PX1-20,(yS+yK)/2,30,C.greenDk,800,'right');ctx.restore();}
+  // right intrinsic bar
+  const bA=A(n,150,18);
+  if(bA>0){ctx.save();ctx.globalAlpha=bA;const bx=820,bw=150,bh=(yK-yS)*1.0,by=yK;
+    ctx.fillStyle=C.green;ctx.beginPath();ctx.roundRect(bx,by-bh,bw,bh,[10,10,0,0]);ctx.fill();
+    T('INTRINSIC',bx+bw/2,by-bh-58,30,C.greenDk,800);T('= 200',bx+bw/2,by-bh-24,34,C.greenDk,800);
+    T('Concrete · already there',bx+bw/2,by+34,22,C.sub,700);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

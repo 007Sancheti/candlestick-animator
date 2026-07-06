@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — OTM = zero intrinsic (candlestick)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}
+  #wrap{width:1080px;height:1080px;position:relative}
+  #chart{width:1080px;height:1080px}
+  #ov{position:absolute;left:0;top:0;width:1080px;height:1080px;z-index:5;pointer-events:none}
+</style>
+</head><body>
+<div id="wrap"><div id="chart"></div><canvas id="ov" width="1080" height="1080"></canvas></div>
+<script>
+// Row 4 — OTM call on a CANDLESTICK chart. Nifty candles stay BELOW the strike, so the
+// gap to the strike is empty (no value): INTRINSIC VALUE = 0. Mirror of the ITM chart.
+const C={up:'#34A260',down:'#F03A68',red:'#F03A68',redBand:'rgba(240,58,104,0.10)',
+         strike:'#7555CB',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)'};
+const FONT="'Sora',-apple-system,sans-serif";
+function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
+const genR=lcg(4), rand=lcg(19);
+const A=(n,t,d)=>Math.max(0,Math.min(1,(n-t)/d));
+const STRIKE=21800, SPOT=21700;
+const NG=24, closes=[]; let v=21520;
+for(let i=0;i<NG;i++){ v += (SPOT-21520)/NG + (genR()-0.5)*40; if(v>STRIKE-25)v=STRIKE-25; closes.push(+v.toFixed(0)); }
+closes[NG-1]=SPOT;
+const data=[]; const t0=Date.UTC(2024,0,1);
+for(let i=0;i<NG;i++){ const o=i===0?21500:closes[i-1], c=closes[i];
+  data.push({time:new Date(t0+i*86400000).toISOString().slice(0,10),open:o,close:c,high:Math.min(STRIKE-8,Math.max(o,c)+14),low:Math.min(o,c)-14}); }
+const N=data.length, LAST=N-1, minP=21450, maxP=21950;
+function buildTickPath(c){const open=c.open,close=c.close,high=c.high,low=c.low,isUp=close>=open;
+  const upRoom=Math.max(high-open,0.3),downRoom=Math.max(open-low,0.3);const pts=[open];let p=open;
+  const dip=isUp?open-downRoom*(0.5+rand()*0.3):open+upRoom*(0.5+rand()*0.3);
+  for(let i=0;i<8;i++){p+=(dip-p)*0.18+(rand()-0.5)*((isUp?downRoom:upRoom)*0.10);p=Math.max(low,Math.min(high,p));pts.push(p);}
+  const ext=isUp?high:low;
+  for(let i=0;i<8;i++){p+=(ext-p)*0.12+(rand()-0.5)*((isUp?upRoom:downRoom)*0.10);p=Math.max(low,Math.min(high,p));pts.push(p);}
+  for(let i=0;i<10;i++){p+=(close-p)*0.18+(rand()-0.5)*(Math.abs(close-open)*0.12+0.15);p=Math.max(low,Math.min(high,p));pts.push(p);}
+  pts.push(close);return pts;}
+const tickPaths=data.map(buildTickPath);
+
+const LWC=LightweightCharts;
+const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
+  layout:{background:{color:'#FFFFFF'},textColor:C.sub,fontFamily:'Sora, sans-serif',attributionLogo:false},
+  grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
+  rightPriceScale:{borderColor:'rgba(0,0,0,0.12)',scaleMargins:{top:0.16,bottom:0.12}},
+  timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
+  wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
+  autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})});
+candle.createPriceLine({price:STRIKE,color:C.strike,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'STRIKE 21,800'});
+candle.setData(data.map(d=>({time:d.time})));chart.timeScale().fitContent();
+
+const ov=document.getElementById('ov').getContext('2d');
+const yAt=p=>candle.priceToCoordinate(p);
+function T(s,x,y,sz,col,w,a,b){ov.font=`${w||800} ${sz}px ${FONT}`;ov.textAlign=a||'center';ov.textBaseline=b||'middle';ov.fillStyle=col;ov.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ov.font=`800 ${sz}px ${FONT}`;const w=ov.measureText(s).width+44,h=sz+22;ov.fillStyle=bg;ov.beginPath();ov.roundRect(cx-w/2,cy-h/2,w,h,13);ov.fill();ov.fillStyle=fg||'#fff';ov.textAlign='center';ov.textBaseline='middle';ov.fillText(s,cx,cy+1);}
+
+const segs=[]; for(let i=0;i<N;i++) segs.push({c:i,len:10});
+segs.push({end:true,len:110});
+let acc=0; for(const s of segs){s.start=acc;acc+=s.len;}
+const TOTAL_FRAMES=acc, REVEAL_END=segs[LAST].start+segs[LAST].len;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  let seg=segs[segs.length-1]; for(const s of segs){ if(n>=s.start&&n<s.start+s.len){seg=s;break;} }
+  const isEnd=!!seg.end, liveIdx=isEnd?-1:seg.c, fullTo=isEnd?LAST:seg.c-1, frac=isEnd?1:(n-seg.start+1)/seg.len;
+  const cArr=[];
+  for(let j=0;j<N;j++){
+    if(j<=fullTo){const d=data[j];cArr.push({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close});}
+    else if(j===liveIdx){const d=data[j],path=tickPaths[j];const ti=Math.max(0,Math.min(path.length-1,Math.floor(frac*(path.length-1))));
+      const slice=path.slice(0,ti+1),cur=slice[slice.length-1];
+      cArr.push({time:d.time,open:d.open,high:+Math.max(d.open,...slice).toFixed(0),low:+Math.min(d.open,...slice).toFixed(0),close:+cur.toFixed(0)});}
+    else cArr.push({time:data[j].time});
+  }
+  candle.setData(cArr); chart.timeScale().fitContent();
+
+  ov.clearRect(0,0,1080,1080);
+  pill('OUT-OF-THE-MONEY = ZERO INTRINSIC',540,72,C.dark,'#fff',25);
+  const bA=A(n,REVEAL_END-40,18);
+  if(bA>0){ const yK=yAt(STRIKE), yS=yAt(SPOT);
+    if(yK!=null&&yS!=null){ ov.save(); ov.globalAlpha=bA;
+      ov.fillStyle=C.redBand; ov.fillRect(40,yK,910,yS-yK);
+      ov.strokeStyle=C.dark; ov.lineWidth=2; ov.setLineDash([7,6]); ov.beginPath(); ov.moveTo(40,yS); ov.lineTo(950,yS); ov.stroke(); ov.setLineDash([]);
+      T('NIFTY  21,700  ·  below strike',48,yS+24,24,C.dark,800,'left');
+      T('✕  nothing to gain by exercising',540,(yK+yS)/2-18,26,C.sub,700);
+      pill('INTRINSIC VALUE = 0',540,(yK+yS)/2+26,C.red,'#fff',27);
+      ov.restore(); }
+  }
+  const kA=A(n,REVEAL_END+10,16);
+  if(kA>0){ov.save();ov.globalAlpha=kA;pill('OTM · NOTHING TO GAIN RIGHT NOW',540,930,C.dark,'#fff',26);ov.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

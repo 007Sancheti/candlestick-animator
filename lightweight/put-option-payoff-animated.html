@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Put option payoff (animated, Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #chart { width:1080px; height:1080px; }
+  #ov { position:absolute; left:0; top:0; width:1080px; height:1080px; z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <canvas id="ov" width="1080" height="1080"></canvas>
+</div>
+<script>
+// Put-option payoff scenario (TradingView Lightweight Charts) — CANDLESTICKS.
+// Mirror of the call. Paced to the voice-over, one beat per sentence:
+//   "Say Nifty is at 24,000."                                  → candles + TRADING AT
+//   "Buy a 23,800 Put for a premium of 100."                   → strike (below spot) + premium (+ expiry)
+//   "Falls to 23,500 before expiry → worth 300."               → GREEN path FALLS, value ₹300 (put profits as price drops)
+//   "Minus the 100, net profit is 200 per unit."               → +₹200 NET PROFIT card
+//   "Stays above 23,800 → expires worthless."                  → RED path flat above strike, "Expires worthless"
+//   "You lose only the 100 premium."                           → −₹100 LOSS ONLY card + hold
+// A put gains when price falls, so the falling path is GREEN (colour = P&L, not direction). No brand chrome.
+
+const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
+            strike:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+const FONT = "'Sora', -apple-system, sans-serif";
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const rand = lcg(7);
+
+// ── scenario inputs ──
+const SPOT0  = 24000;   // Nifty trading at now
+const STRIKE = 23800;   // put strike (below spot)
+const PREM   = 100;     // premium paid
+const WIN     = 23500;  // expiry price on the profit path (falls below strike)
+const LOSE    = 24010;  // expiry price on the loss path (must stay > STRIKE)
+const VALUE_WIN = Math.max(0, STRIKE - WIN);     // put value at expiry on win path = 300
+const NET_WIN   = VALUE_WIN - PREM;              // net profit = 200
+
+const PRE = 16, FUT = 12;
+const F = PRE - 1, N = PRE + FUT, LAST = N - 1;
+const start = Date.UTC(2024,6,8);
+const times = [];
+for (let i=0;i<N;i++) times.push(new Date(start + i*86400000).toISOString().slice(0,10));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate = iso => { const [y,m,d]=iso.split('-'); return `${+d} ${MON[+m-1]} ${y}`; };
+const EXPIRY_DATE = fmtDate(times[LAST]);
+
+const closes=[]; let pc = SPOT0 - 35;
+for (let i=0;i<=F;i++){ pc += (SPOT0 - pc)*0.18 + (rand()-0.5)*90; closes.push(pc); }
+closes[F]=SPOT0;
+const hist=[];
+for (let i=0;i<=F;i++){
+  const o = i===0 ? SPOT0-55 : closes[i-1];
+  const c = closes[i];
+  const h = Math.max(o,c) + rand()*34 + 6;
+  const l = Math.min(o,c) - rand()*34 - 6;
+  hist.push({ time:times[i], open:+o.toFixed(0), high:+h.toFixed(0), low:+l.toFixed(0), close:+c.toFixed(0) });
+}
+const FORKV = SPOT0;
+
+function branch(target, curve){
+  const a=[];
+  for (let i=F;i<=LAST;i++){ const f=(i-F)/(LAST-F);
+    a.push(+(FORKV + (target-FORKV)*curve(f) + (i>F?(rand()-0.5)*18:0)).toFixed(0)); }
+  a[a.length-1]=target; return a;
+}
+const winBr  = branch(WIN,  f=>f*f);              // accelerating FALL to 23,500
+const loseBr = branch(LOSE, f=>1-(1-f)*(1-f));    // eases flat, stays above strike
+
+const minP = Math.min(SPOT0, WIN, ...hist.map(d=>d.low)) - 150;
+const maxP = Math.max(SPOT0, LOSE, ...hist.map(d=>d.high)) + 150;
+const fixed = { autoscaleInfoProvider: () => ({ priceRange:{ minValue:minP, maxValue:maxP } }) };
+
+const LWC = LightweightCharts;
+const chart = LWC.createChart(document.getElementById('chart'), {
+  width:1080, height:1080,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)', scaleMargins:{ top:0.12, bottom:0.08 } },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+const candle = chart.addSeries(LWC.CandlestickSeries, {
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear,
+  wickUpColor:C.bull, wickDownColor:C.bear, priceFormat:{type:'price',precision:0,minMove:1}, ...fixed });
+const win  = chart.addSeries(LWC.LineSeries, { color:C.bullBright, lineWidth:5, lineStyle:2, priceLineVisible:false, lastValueVisible:false, ...fixed });
+const lose = chart.addSeries(LWC.LineSeries, { color:C.bear, lineWidth:5, lineStyle:2, priceLineVisible:false, lastValueVisible:false, ...fixed });
+
+const VR = { from:-0.7, to:N-0.3 }; // pin x-axis; never fitContent() per frame (see SKILL.md)
+candle.setData(times.map(time=>({time})));
+chart.timeScale().setVisibleLogicalRange(VR);
+
+const ov = document.getElementById('ov').getContext('2d');
+const xAt = i => chart.timeScale().timeToCoordinate(times[i]);
+const yAt = v => candle.priceToCoordinate(v);
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+
+function head(x,y,a,color,hl){ hl=hl||18; ov.fillStyle=color;
+  ov.beginPath(); ov.moveTo(x,y);
+  ov.lineTo(x-hl*Math.cos(a-0.42), y-hl*Math.sin(a-0.42));
+  ov.lineTo(x-hl*Math.cos(a+0.42), y-hl*Math.sin(a+0.42)); ov.closePath(); ov.fill(); }
+function pill(text, cx, cy, bg, fg){
+  ov.font=`800 26px ${FONT}`; const w=ov.measureText(text).width+44, h=48;
+  ov.fillStyle=bg; ov.beginPath(); ov.roundRect(cx-w/2, cy-h/2, w, h, 13); ov.fill();
+  ov.fillStyle=fg||'#fff'; ov.textAlign='center'; ov.textBaseline='middle'; ov.fillText(text, cx, cy+1); }
+function tag(text, x, y, color, align){
+  ov.font=`700 25px ${FONT}`; ov.textAlign=align||'left'; ov.textBaseline='middle';
+  ov.fillStyle=color; ov.fillText(text, x, y); }
+function card(lines, cx, top, accent, tint){
+  ov.font=`800 30px ${FONT}`;
+  const w = Math.max(...lines.map(l=>ov.measureText(l.t).width)) + 56;
+  const h = 40 + lines.length*46, x = cx - w/2;
+  ov.fillStyle=tint; ov.beginPath(); ov.roundRect(x, top, w, h, 16); ov.fill();
+  ov.lineWidth=3; ov.strokeStyle=accent; ov.beginPath(); ov.roundRect(x, top, w, h, 16); ov.stroke();
+  ov.textAlign='center'; ov.textBaseline='middle';
+  lines.forEach((l,i)=>{ ov.font=`${l.big?800:700} ${l.big?38:27}px ${FONT}`; ov.fillStyle=l.big?accent:C.dark; ov.fillText(l.t, cx, top+34+i*46); }); }
+
+function revealLine(values, baseIdx, count){
+  const out=[]; const lead=Math.min(values.length-1, count);
+  const full=Math.floor(lead), frac=lead-full;
+  for (let k=0;k<=full;k++) out.push({time:times[baseIdx+k], value:values[k]});
+  if (frac>0 && full+1<values.length) out.push({time:times[baseIdx+full+1], value:+lerp(values[full],values[full+1],frac).toFixed(1)});
+  return out;
+}
+function branchHead(values, frac, color){
+  if (frac<=0.12) return;
+  let tipN = Math.max(1, Math.min(LAST-F, Math.round(frac*(LAST-F))));
+  if (xAt(F+tipN)==null) tipN=Math.max(1,tipN-1);
+  const i1=F+tipN, i0=F+Math.max(0,tipN-1);
+  const x=xAt(i1), y=yAt(values[tipN]), x0=xAt(i0), y0=yAt(values[Math.max(0,tipN-1)]);
+  if (x!=null && y!=null && x0!=null) head(x, y, Math.atan2(y-y0, x-x0), color, 22);
+}
+
+// ── frame timeline — one beat per VO sentence (~21s @30fps) ──
+const B1=66, B2=108, B3=120, B4=114, B5=108, B6=114;
+const T1=0, T2=T1+B1, T3=T2+B2, T4=T3+B3, T5=T4+B4, T6=T5+B5;
+const TOTAL_FRAMES = T6+B6;
+
+function renderFrame(n){
+  n = ((n % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+  const histCount = n < T2 ? Math.round(1 + clamp01((n-12)/(B1-24)) * F) : F + 1;
+  const winFrac  = clamp01((n - (T3+8)) / (B3-18));
+  const loseFrac = clamp01((n - (T5+8)) / (B5-16));
+
+  const tradeA  = clamp01((n - 6)/12);
+  const strikeA = clamp01((n - (T2+6))/14);
+  const premA   = clamp01((n - (T2+34))/14);
+  const expiryA = clamp01((n - (T2+70))/14);
+  const valueA  = clamp01((n - (T4-30))/16);
+  const profitA = clamp01((n - T4)/16);
+  const worthA  = clamp01((n - (T6-30))/16);
+  const lossA   = clamp01((n - T6)/16);
+
+  const cArr=[];
+  for (let j=0;j<N;j++){ cArr.push(j<histCount && j<=F ? hist[j] : {time:times[j]}); }
+  candle.setData(cArr);
+  win.setData (winFrac >0 ? revealLine(winBr,  F, 1+winFrac *(LAST-F)) : []);
+  lose.setData(loseFrac>0 ? revealLine(loseBr, F, 1+loseFrac*(LAST-F)) : []);
+  chart.timeScale().setVisibleLogicalRange(VR);
+
+  ov.clearRect(0,0,1080,1080);
+
+  // STRIKE — dashed line (below spot) + label + right-axis tag (beat 2)
+  if (strikeA>0){ const yS=yAt(STRIKE);
+    if (yS!=null){ ov.save(); ov.globalAlpha=strikeA;
+      ov.strokeStyle=C.strike; ov.lineWidth=2; ov.setLineDash([7,6]);
+      ov.beginPath(); ov.moveTo(0,yS); ov.lineTo(958,yS); ov.stroke(); ov.setLineDash([]);
+      ov.font=`800 24px ${FONT}`; ov.textAlign='left'; ov.textBaseline='bottom'; ov.fillStyle=C.strike;
+      ov.fillText(`STRIKE PRICE  ₹${STRIKE.toLocaleString('en-IN')}`, 16, yS-8);
+      ov.fillStyle=C.strike; ov.beginPath(); ov.roundRect(960, yS-15, 86, 30, 6); ov.fill();
+      ov.font=`800 18px ${FONT}`; ov.fillStyle='#fff'; ov.textAlign='center'; ov.textBaseline='middle';
+      ov.fillText(STRIKE.toLocaleString('en-IN'), 1003, yS+1); ov.restore(); } }
+
+  // TRADING-AT pill (beat 1)
+  if (tradeA>0){ ov.save(); ov.globalAlpha=tradeA;
+    pill(`NIFTY · TRADING AT  ₹${SPOT0.toLocaleString('en-IN')}`, 330, 70, C.dark); ov.restore(); }
+
+  // premium pill in the gap below the entry, between candles and the (lower) strike line (beat 2)
+  if (premA>0){ const yf=yAt(FORKV);
+    if (yf!=null){ ov.save(); ov.globalAlpha=premA;
+      pill(`PREMIUM PAID  ₹${PREM}`, 400, yf+82, C.dark); ov.restore(); } }
+
+  // expiry guide + date (beat 2)
+  if (expiryA>0){ const xe = Math.min(xAt(LAST) ?? 955, 952);
+    ov.save(); ov.globalAlpha=expiryA;
+    ov.strokeStyle=C.dark; ov.lineWidth=2; ov.setLineDash([7,7]);
+    ov.beginPath(); ov.moveTo(xe,90); ov.lineTo(xe,1012); ov.stroke(); ov.setLineDash([]);
+    pill(`EXPIRY · ${EXPIRY_DATE}`, xe-150, 64, C.strike); ov.restore(); }
+
+  // PROFIT path (falling) arrowhead + value tag (beat 3)
+  if (winFrac>0.12){ ov.save(); ov.globalAlpha=clamp01(winFrac*1.6);
+    branchHead(winBr, winFrac, C.bullBright); ov.restore(); }
+  if (valueA>0){ const xw=Math.min(xAt(LAST) ?? 952, 952), yw=yAt(WIN);
+    if (yw!=null){ ov.save(); ov.globalAlpha=valueA;
+      tag(`Option value  ₹${VALUE_WIN}`, xw-14, yw+32, C.bull, 'right'); ov.restore(); } }
+
+  // PROFIT card — lower-left, near the falling green path (beat 4)
+  if (profitA>0){ ov.save(); ov.globalAlpha=profitA;
+    card([ { t:`₹${VALUE_WIN} − ₹${PREM} = ₹${NET_WIN}` }, { t:`+₹${NET_WIN}  NET PROFIT`, big:true } ],
+      320, 742, C.bull, 'rgba(52,162,96,0.12)'); ov.restore(); }
+
+  // LOSS path (flat, above strike) arrowhead + worthless tag (beat 5)
+  if (loseFrac>0.12){ ov.save(); ov.globalAlpha=clamp01(loseFrac*1.6);
+    branchHead(loseBr, loseFrac, C.bear); ov.restore(); }
+  if (worthA>0){ const xl=Math.min(xAt(LAST) ?? 952, 952), yl=yAt(LOSE);
+    if (yl!=null){ ov.save(); ov.globalAlpha=worthA;
+      tag('Expires worthless', xl-14, yl-28, C.bear, 'right'); ov.restore(); } }
+
+  // LOSS card — upper-left (beat 6)
+  if (lossA>0){ ov.save(); ov.globalAlpha=lossA;
+    card([ { t:'Premium lost, nothing more' }, { t:`−₹${PREM}  LOSS ONLY`, big:true } ],
+      360, 150, C.bear, 'rgba(240,58,104,0.12)'); ov.restore(); }
+}
+
+window.renderFrame = renderFrame;
+window.TOTAL_FRAMES = TOTAL_FRAMES;
+
+const STILL = /[?&]still/.test(location.search);
+const CAPTURE = /[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady = true;
+});
+setTimeout(()=>{ window.__chartReady = true; }, 80);
+</script>
+</body>
+</html>

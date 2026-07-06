@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Price vs Open Interest scenarios (candles + OI volume)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1080px; height:1080px; position:relative; }
+  #c { width:1080px; height:1080px; display:block; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// OI explainer — price as CANDLES, Open Interest as VOLUME-style bars. Two scenarios:
+//  Scenario 1: price ↑ + OI bars rising  → FRESH LONGS BUILDING
+//  Scenario 2: price ↑ + OI bars falling → SHORT COVERING
+// Top panel = candlesticks (rising in both), bottom = OI histogram (up, then down).
+// Canvas, frame-driven, VO-paced. No brand chrome.
+
+const ctx = document.getElementById('c').getContext('2d');
+const FONT = "'Sora', -apple-system, sans-serif";
+const C = { bg:'#FFFFFF', up:'#34A260', down:'#F03A68', oiUp:'#16C079', oiDn:'#E8932A',
+            grid:'rgba(0,0,0,0.05)', panel:'#fbfbfc', border:'#e6e8eb', dark:'#131722', sub:'#787b86' };
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = t => 1 - Math.pow(1-clamp01(t), 3);
+const lerp = (a,b,t) => a+(b-a)*t;
+const A = (n,t0,dur) => clamp01((n-t0)/dur);
+function lcg(s){ s=s>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+const R = lcg(9);
+
+function T(str,x,y,size,color,w,a,b){ ctx.font=`${w||800} ${size}px ${FONT}`;
+  ctx.textAlign=a||'center'; ctx.textBaseline=b||'middle'; ctx.fillStyle=color; ctx.fillText(str,x,y); }
+function pill(str, cx, cy, bg, fg, size){ size=size||27; ctx.font=`800 ${size}px ${FONT}`;
+  const w=ctx.measureText(str).width+44, h=size+22;
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(cx-w/2, cy-h/2, w, h, 13); ctx.fill();
+  ctx.fillStyle=fg||'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(str, cx, cy+1); }
+
+const PP = {x0:130, x1:980, y0:170, y1:565};   // price (candles) — taller panel for bigger candles
+const OP = {x0:130, x1:980, y0:615, y1:930};   // OI (volume bars)
+function panel(box, title, a){
+  ctx.save(); ctx.globalAlpha=a;
+  ctx.fillStyle=C.panel; ctx.beginPath(); ctx.roundRect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,16); ctx.fill();
+  ctx.strokeStyle=C.border; ctx.lineWidth=2; ctx.beginPath(); ctx.roundRect(box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,16); ctx.stroke();
+  ctx.strokeStyle=C.grid; ctx.lineWidth=1;
+  for (let i=1;i<4;i++){ const y=lerp(box.y0,box.y1,i/4); ctx.beginPath(); ctx.moveTo(box.x0+10,y); ctx.lineTo(box.x1-10,y); ctx.stroke(); }
+  T(title, box.x0+22, box.y0+30, 24, C.sub, 800, 'left');
+  ctx.restore();
+}
+const N = 18;
+function slot(box,i){ const pad=30, w=(box.x1-box.x0-2*pad)/N; return box.x0+pad + w*(i+0.5); }
+function Yv(box,v){ return lerp(box.y1-26, box.y0+48, v); }   // value 0..1 → y
+
+// realistic trend: each candle drifts in `trend` direction but noise creates real
+// down (red) candles inside an uptrend (and up/green candles inside a downtrend)
+function genCandles(trend){
+  const out=[]; let base=trend>0?0.2:0.85;
+  for(let i=0;i<N;i++){ const o=base; const f=i/(N-1);
+    let c=Math.min(0.95,Math.max(0.06, o + trend*(0.012+0.060*f*f) + (R()-0.5)*0.11));   // up-move + real red pullbacks
+    out.push({o, c, h:Math.min(1,Math.max(o,c)+0.02+R()*0.03), l:Math.max(0,Math.min(o,c)-0.02-R()*0.03)});
+    base=c; }
+  return out;
+}
+const CANDLES = genCandles(1);   // uptrend (mixed red/green, net up)
+function drawCandles(count, a){
+  ctx.save(); ctx.globalAlpha=a; const bw=(PP.x1-PP.x0-60)/N*0.6;
+  for (let i=0;i<count && i<N;i++){ const d=CANDLES[i], x=slot(PP,i), col=d.c>=d.o?C.up:C.down;
+    ctx.strokeStyle=col; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(x,Yv(PP,d.h)); ctx.lineTo(x,Yv(PP,d.l)); ctx.stroke();
+    const yo=Yv(PP,d.o), yc=Yv(PP,d.c); ctx.fillStyle=col;
+    ctx.fillRect(x-bw/2, Math.min(yo,yc), bw, Math.max(10,Math.abs(yc-yo))); }
+  ctx.restore();
+}
+// OI volume bars from a height series
+const oiUpH = Array.from({length:N},(_,i)=> 0.22 + (0.9-0.22)*(i/(N-1)) + (R()-0.5)*0.10);
+const oiDnH = Array.from({length:N},(_,i)=> 0.9 - (0.9-0.22)*(i/(N-1)) + (R()-0.5)*0.10);
+// OI bars coloured by period-over-period change: rising OI = green, falling = red
+function drawBars(H, count, a){
+  ctx.save(); ctx.globalAlpha=a; const bw=(OP.x1-OP.x0-60)/N*0.62, base=OP.y1-26;
+  for (let i=0;i<count && i<N;i++){ const v=clamp01(H[i]), x=slot(OP,i), top=Yv(OP,v);
+    const rising = i===0 ? H[0]>=H[1] : H[i]>=H[i-1];
+    ctx.fillStyle = rising ? C.up : C.down;
+    ctx.beginPath(); ctx.roundRect(x-bw/2, top, bw, base-top, [5,5,0,0]); ctx.fill(); }
+  ctx.restore();
+}
+
+const TOTAL_FRAMES = 540;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg; ctx.fillRect(0,0,1080,1080);
+
+  const panelA=A(n,0,16);
+  panel(PP, 'PRICE', panelA); panel(OP, 'OPEN INTEREST (OI)', panelA);
+
+  const priceCount = Math.round(ease(A(n,12,80))*N);
+  drawCandles(priceCount, 1);
+
+  const oiUpCount = Math.round(ease(A(n,95,80))*N);
+  const oiDnCount = Math.round(ease(A(n,316,80))*N);
+  const s1A   = A(n,150,12) * (1 - A(n,300,16));
+  const oiUpA = A(n,95,10)  * (1 - A(n,300,16));
+  const oiDnA = A(n,316,10);
+  const s2A   = A(n,400,14);
+
+  if (oiUpA>0) drawBars(oiUpH, oiUpCount, oiUpA);
+  if (oiDnA>0) drawBars(oiDnH, oiDnCount, oiDnA);
+
+  if (s1A>0){ ctx.save(); ctx.globalAlpha=s1A;
+    pill('PRICE ↑   +   OI ↑   =   FRESH LONGS BUILDING', 540, 90, C.oiUp, '#fff', 28);
+    T('Fresh money is coming in and supporting the move', 540, 985, 26, C.sub, 700);
+    ctx.restore(); }
+  if (s2A>0){ ctx.save(); ctx.globalAlpha=s2A;
+    pill('PRICE ↑   +   OI ↓   =   SHORT COVERING', 540, 90, C.oiDn, '#fff', 28);
+    T('The move may not have new buyers behind it', 540, 985, 26, C.sub, 700);
+    ctx.restore(); }
+}
+
+window.renderFrame=renderFrame;
+window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search), CAPTURE=/[?&]capture/.test(location.search);
+let raf0=null;
+function preview(ts){ if(raf0===null) raf0=ts; const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30); renderFrame(Math.min(f,TOTAL_FRAMES-1)); requestAnimationFrame(preview); }
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(()=>{
+  if (STILL) renderFrame(TOTAL_FRAMES-1);
+  else if (!CAPTURE) requestAnimationFrame(preview);
+  window.__chartReady=true;
+});
+setTimeout(()=>{ window.__chartReady=true; }, 80);
+</script>
+</body>
+</html>

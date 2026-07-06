@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>share.market — Support & Resistance (Lightweight Charts)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body { margin:0; padding:0; background:#FFFFFF; font-family:'Sora',sans-serif; }
+  #wrap { width:1280px; height:720px; position:relative; }
+  #chart { width:1280px; height:720px; }
+  #legend { position:absolute; left:16px; top:14px; z-index:5; font-size:14px; color:#1a1a2e; pointer-events:none; }
+  #legend .t { font-size:20px; font-weight:800; }
+  #legend .r { font-weight:700; }
+  #brand { position:absolute; right:18px; top:14px; z-index:5; text-align:right; }
+  #brand .a { font-size:18px; font-weight:800; color:#7555CB; }
+  #brand .b { font-size:11px; font-weight:600; color:#787b86; letter-spacing:.5px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="chart"></div>
+  <div id="legend"></div>
+  <div id="brand"><div class="a">share●market</div><div class="b">A PhonePe Product</div></div>
+</div>
+<script>
+// brand palette (matches src/brand/tokens.ts)
+const C = { bull:'#34A260', bear:'#F03A68', sup:'#34A260', res:'#F03A68', grid:'rgba(0,0,0,0.06)', sub:'#787b86' };
+
+// deterministic seeded RNG
+function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
+
+// organic bounded walk between support S and resistance R (mirrors src/patterns/util.ts bandWalk)
+function bandWalk(rand,n,S,R,vol){
+  const out=[]; const mid=(S+R)/2, half=(R-S)/2||1;
+  let p=S+(R-S)*(0.1+rand()*0.25), mom=0, vs=vol;
+  const start=Date.UTC(2024,0,1);
+  for(let i=0;i<n;i++){
+    vs=Math.max(vol*0.4,Math.min(vol*2.3, vs*(0.8+rand()*0.45)));
+    const pos=(p-mid)/half;
+    const edge=Math.max(0,Math.abs(pos)-0.62);
+    const restore=-Math.sign(pos)*Math.pow(edge,1.7)*half*0.7;
+    mom=mom*0.6+(rand()-0.5)*vs*1.9+restore;
+    const gap=rand()<0.08?(rand()-0.5)*vs*1.8:0;
+    const o=p+gap+(rand()-0.5)*vs*0.4;
+    const c=o+mom;
+    const body=Math.abs(c-o);
+    const wb=(0.25+rand()*1.2)*vs;
+    const h=Math.max(o,c)+Math.pow(rand(),1.7)*(wb+body*0.3);
+    const l=Math.min(o,c)-Math.pow(rand(),1.7)*(wb+body*0.3);
+    const d=new Date(start+i*86400000).toISOString().slice(0,10);
+    out.push({ time:d, open:+o.toFixed(2), high:+h.toFixed(2), low:+l.toFixed(2), close:+c.toFixed(2) });
+    p=c;
+  }
+  return out;
+}
+
+const rand=lcg(7);
+const data=bandWalk(rand,70,480,542,1.8);
+
+// pin S/R to the touch zone (percentile), as in the Remotion generator
+const highs=data.map(d=>d.high).sort((a,b)=>a-b);
+const lows=data.map(d=>d.low).sort((a,b)=>a-b);
+const R=+highs[Math.floor(highs.length*0.9)].toFixed(1);
+const S=+lows[Math.floor(lows.length*0.1)].toFixed(1);
+
+const LWC=LightweightCharts;
+const chart=LWC.createChart(document.getElementById('chart'),{
+  width:1280, height:720,
+  layout:{ background:{ color:'#FFFFFF' }, textColor:C.sub, fontFamily:'Sora, sans-serif', attributionLogo:false },
+  grid:{ vertLines:{ color:C.grid }, horzLines:{ color:C.grid } },
+  rightPriceScale:{ borderColor:'rgba(0,0,0,0.12)' },
+  timeScale:{ borderColor:'rgba(0,0,0,0.12)', timeVisible:false },
+  crosshair:{ mode: LWC.CrosshairMode.Normal },
+});
+const candle=chart.addSeries(LWC.CandlestickSeries,{
+  upColor:C.bull, downColor:C.bear, borderUpColor:C.bull, borderDownColor:C.bear, wickUpColor:C.bull, wickDownColor:C.bear,
+});
+candle.setData(data);
+
+// the support & resistance levels as horizontal price lines
+candle.createPriceLine({ price:R, color:C.res, lineWidth:2, lineStyle:2, axisLabelVisible:true, title:'Resistance' });
+candle.createPriceLine({ price:S, color:C.sup, lineWidth:2, lineStyle:2, axisLabelVisible:true, title:'Support' });
+
+try { LWC.createTextWatermark(chart.panes()[0], { horzAlign:'center', vertAlign:'center',
+  lines:[{ text:'share●market', color:'rgba(117,85,203,0.10)', fontSize:60, fontStyle:'bold', fontFamily:'Sora' }] }); } catch(e){}
+
+chart.timeScale().fitContent();
+
+document.getElementById('legend').innerHTML =
+  `<div class="t">SUPPORT &amp; RESISTANCE</div>` +
+  `<div class="r" style="color:${C.res}">Resistance ${R}</div>` +
+  `<div class="r" style="color:${C.sup}">Support ${S}</div>`;
+
+window.__chartReady=true;
+</script>
+</body>
+</html>

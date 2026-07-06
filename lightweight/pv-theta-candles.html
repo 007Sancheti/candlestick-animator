@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Market flat, time value shrinks every day (theta, candles)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}
+  #wrap{width:1080px;height:1080px;position:relative}
+  #chart{width:1080px;height:1080px}
+  #ov{position:absolute;left:0;top:0;width:1080px;height:1080px;z-index:5;pointer-events:none}
+</style>
+</head><body>
+<div id="wrap"><div id="chart"></div><canvas id="ov" width="1080" height="1080"></canvas></div>
+<script>
+// Theta — price FLAT (no movement) on real LWC candles up top, while ONE time-value
+// bar SHRINKS a slice every single day below (enacts the concept; the eroded slice
+// flashes red, the loss counts up, a clock ticks the days). Even when the market is
+// quiet the buyer keeps losing. Frame-driven (renderFrame / TOTAL_FRAMES) + mp4.sh.
+// ANNOTATED cut. Clean plate = pv-theta-candles-clean.html (ANNOT=false, same geometry).
+const ANNOT = true;
+const C={up:'#34A260',down:'#F03A68',purple:'#7555CB',space:'#2F1D59',white:'#FFFFFF',
+         sub:'#787b86',grid:'rgba(47,29,89,0.06)',panel:'#fbfbfc',border:'#e6e8eb',
+         ghost:'rgba(117,85,203,0.13)'};
+const FONT="'Sora',-apple-system,sans-serif";
+function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
+const genR=lcg(9);
+const A=(n,t,d)=>Math.max(0,Math.min(1,(n-t)/d)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
+
+// ── model ──
+const N=18, TV0=120, t0=Date.UTC(2024,0,1);     // 18 days; one candle = one day
+const tvAt=d=>TV0*Math.sqrt(Math.max(0,(N-1-d))/(N-1));   // theta decay, → ₹0 at expiry
+// flat price candles — tiny bodies, no net movement (flatness IS the message)
+const price=[];
+for(let i=0;i<N;i++){ const o=100+(genR()-0.5)*0.7, c=100+(genR()-0.5)*0.7;
+  price.push({time:new Date(t0+i*86400000).toISOString().slice(0,10),
+    open:+o.toFixed(2),close:+c.toFixed(2),high:+(Math.max(o,c)+0.45+genR()*0.3).toFixed(2),low:+(Math.min(o,c)-0.45-genR()*0.3).toFixed(2)}); }
+const LAST=N-1, minP=97.5, maxP=102.5;
+// intrabar walk that lands EXACTLY on low AND high → no wick snap on lock
+function buildTickPath(c){const isUp=c.close>=c.open, a=isUp?c.low:c.high, b=isUp?c.high:c.low, pts=[c.open];
+  for(let i=1;i<=8;i++) pts.push(clamp(c.open+(a-c.open)*(i/8),c.low,c.high));
+  for(let i=1;i<=8;i++) pts.push(clamp(a+(b-a)*(i/8),c.low,c.high));
+  for(let i=1;i<=10;i++) pts.push(clamp(b+(c.close-b)*(i/10),c.low,c.high));
+  return pts;}
+const tickPaths=price.map(buildTickPath);
+
+const LWC=LightweightCharts;
+const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
+  layout:{background:{color:C.white},textColor:C.sub,fontFamily:'Sora, sans-serif',attributionLogo:false},
+  grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
+  rightPriceScale:{borderColor:'rgba(47,29,89,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
+  wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
+  autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})});
+candle.priceScale().applyOptions({scaleMargins:{top:0.11,bottom:0.56}});   // candles sit in the TOP band
+candle.setData(price.map(d=>({time:d.time})));
+const VR={from:-0.7,to:N-0.3};                  // pin x-axis — no scroll/rescale glitch
+chart.timeScale().setVisibleLogicalRange(VR);
+
+const ov=document.getElementById('ov').getContext('2d');
+function T(s,x,y,sz,col,w,a,b){ov.font=`${w||800} ${sz}px ${FONT}`;ov.textAlign=a||'center';ov.textBaseline=b||'middle';ov.fillStyle=col;ov.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ov.font=`800 ${sz}px ${FONT}`;const w=ov.measureText(s).width+44,h=sz+22;ov.fillStyle=bg;ov.beginPath();ov.roundRect(cx-w/2,cy-h/2,w,h,13);ov.fill();ov.fillStyle=fg||'#fff';ov.textAlign='center';ov.textBaseline='middle';ov.fillText(s,cx,cy+1);}
+function clock(cx,cy,r,turns){ov.save();
+  ov.fillStyle=C.white;ov.strokeStyle='rgba(47,29,89,0.22)';ov.lineWidth=3;
+  ov.beginPath();ov.arc(cx,cy,r,0,7);ov.fill();ov.stroke();
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;ov.strokeStyle=C.sub;ov.lineWidth=2;
+    ov.beginPath();ov.moveTo(cx+Math.cos(a)*(r-6),cy+Math.sin(a)*(r-6));ov.lineTo(cx+Math.cos(a)*(r-2),cy+Math.sin(a)*(r-2));ov.stroke();}
+  const ah=-Math.PI/2+turns*2*Math.PI, am=-Math.PI/2+turns*2*Math.PI*12;ov.lineCap='round';
+  ov.strokeStyle=C.space;ov.lineWidth=5;ov.beginPath();ov.moveTo(cx,cy);ov.lineTo(cx+Math.cos(ah)*r*0.5,cy+Math.sin(ah)*r*0.5);ov.stroke();
+  ov.strokeStyle=C.down;ov.lineWidth=3;ov.beginPath();ov.moveTo(cx,cy);ov.lineTo(cx+Math.cos(am)*r*0.72,cy+Math.sin(am)*r*0.72);ov.stroke();
+  ov.fillStyle=C.space;ov.beginPath();ov.arc(cx,cy,4.5,0,7);ov.fill();ov.restore();}
+
+// bottom time-value panel geometry
+const OP={x0:84,x1:996,y0:560,y1:992};
+const BX=OP.x0+150, BW=128, BASE=OP.y1-66, MAXH=OP.y1-OP.y0-150;
+const yTV=v=>BASE-(v/TV0)*MAXH;
+const CX0=OP.x0+330, CX1=OP.x1-60;              // decay-curve x span
+
+// ── frame timeline: one segment per candle (forming) + a hold ──
+const PER=22, segs=[]; for(let i=0;i<N;i++) segs.push({c:i,len:PER}); segs.push({end:true,len:90});
+let acc=0; for(const s of segs){s.start=acc;acc+=s.len;} const TOTAL_FRAMES=acc;
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  let seg=segs[segs.length-1]; for(const s of segs){ if(n>=s.start&&n<s.start+s.len){seg=s;break;} }
+  const isEnd=!!seg.end, liveIdx=isEnd?-1:seg.c, fullTo=isEnd?LAST:seg.c-1;
+  const frac=isEnd?1:(n-seg.start+1)/seg.len;   // reaches 1.0 on the live candle's last frame
+
+  // candles forming left→right
+  const cArr=[];
+  for(let j=0;j<N;j++){
+    if(j<=fullTo){const d=price[j];cArr.push({time:d.time,open:d.open,high:d.high,low:d.low,close:d.close});}
+    else if(j===liveIdx){const d=price[j],p=tickPaths[j];const ti=Math.max(0,Math.min(p.length-1,Math.floor(frac*(p.length-1))));
+      const sl=p.slice(0,ti+1),cur=sl[sl.length-1];
+      cArr.push({time:d.time,open:d.open,high:+Math.max(d.open,...sl).toFixed(2),low:+Math.min(d.open,...sl).toFixed(2),close:+cur.toFixed(2)});}
+    else cArr.push({time:price[j].time});
+  }
+  candle.setData(cArr);
+  chart.timeScale().setVisibleLogicalRange(VR);
+
+  // continuous decay: one day per candle
+  const dayFloat=isEnd?LAST:(liveIdx+frac);
+  const curTV=tvAt(dayFloat), dayStartTV=tvAt(Math.floor(dayFloat)+ (isEnd?0:0));
+  const prevDayTV=tvAt(Math.floor(dayFloat));   // value at start of the day in progress
+  const dayShown=Math.min(N,Math.floor(dayFloat)+1);
+  const lost=Math.round(TV0-curTV);
+
+  ov.clearRect(0,0,1080,1080);
+
+  // header + price-pane label
+  if(ANNOT){pill('TIME VALUE SHRINKS EVERY DAY',540,62,C.space,C.white,26);
+    T('PRICE — FLAT, NO MOVEMENT',OP.x0+6,150,23,C.sub,800,'left');}
+
+  // bottom panel
+  ov.save();ov.fillStyle=C.panel;ov.beginPath();ov.roundRect(OP.x0,OP.y0,OP.x1-OP.x0,OP.y1-OP.y0,16);ov.fill();
+  ov.strokeStyle=C.border;ov.lineWidth=2;ov.beginPath();ov.roundRect(OP.x0,OP.y0,OP.x1-OP.x0,OP.y1-OP.y0,16);ov.stroke();ov.restore();
+  if(ANNOT) T('TIME VALUE (THETA)',OP.x0+24,OP.y0+32,23,C.purple,800,'left');
+
+  // ghost = original full value; baseline guide
+  ov.save();ov.fillStyle=C.ghost;ov.beginPath();ov.roundRect(BX-BW/2,yTV(TV0),BW,BASE-yTV(TV0),[8,8,0,0]);ov.fill();
+  ov.strokeStyle='rgba(117,85,203,0.28)';ov.lineWidth=2;ov.setLineDash([6,6]);
+  ov.beginPath();ov.moveTo(BX-BW/2-12,yTV(TV0));ov.lineTo(BX+BW/2+12,yTV(TV0));ov.stroke();ov.setLineDash([]);ov.restore();
+
+  // the slice eroded THIS day, flashing red as it falls off
+  const flash=isEnd?0:(1-frac);
+  if(flash>0.02 && prevDayTV>curTV){ov.save();ov.globalAlpha=0.55*flash;ov.fillStyle=C.down;
+    ov.beginPath();ov.roundRect(BX-BW/2,yTV(prevDayTV),BW,yTV(curTV)-yTV(prevDayTV),[6,6,0,0]);ov.fill();ov.restore();}
+
+  // current (shrinking) time-value bar
+  ov.save();ov.fillStyle=C.purple;ov.beginPath();ov.roundRect(BX-BW/2,yTV(curTV),BW,BASE-yTV(curTV),[8,8,0,0]);ov.fill();ov.restore();
+  if(ANNOT){T('₹'+Math.round(curTV),BX,yTV(curTV)-22,30,C.purple,800);T('time value left',BX,BASE+26,20,C.sub,700);}
+
+  // decay curve — one point per elapsed day
+  ov.save();ov.strokeStyle='rgba(240,58,104,0.4)';ov.lineWidth=3;ov.beginPath();
+  for(let d=0;d<=Math.floor(dayFloat);d++){const x=lerp(CX0,CX1,d/LAST),y=yTV(tvAt(d));d?ov.lineTo(x,y):ov.moveTo(x,y);}
+  // extend to the live point
+  ov.lineTo(lerp(CX0,CX1,dayFloat/LAST),yTV(curTV));ov.stroke();
+  for(let d=0;d<=Math.floor(dayFloat);d++){const x=lerp(CX0,CX1,d/LAST),y=yTV(tvAt(d));ov.fillStyle=C.down;ov.beginPath();ov.arc(x,y,4,0,7);ov.fill();}
+  ov.restore();
+  if(ANNOT) T('expiry → ₹0',CX1,BASE+26,19,C.sub,700,'center');
+
+  // HUD: ticking clock + day counter + running loss
+  if(ANNOT){clock(OP.x1-104,OP.y0+96,44,dayFloat);
+    T('DAY '+dayShown+' / '+N,OP.x1-104,OP.y0+166,21,C.space,800);
+    ov.save();ov.globalAlpha=A(n,24,12);pill('−₹'+lost+' lost so far',540,518,C.down,C.white,25);ov.restore();}
+
+  // caption
+  if(ANNOT && A(n,40,16)>0){ov.save();ov.globalAlpha=A(n,40,16);pill('BUYER LOSING EVEN WHEN THE MARKET IS FLAT',540,1042,C.down,C.white,25);ov.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Premium: time value lit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 5 — same premium bar, TIME VALUE (blue, top) lit; intrinsic (green, bottom) dimmed.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',blue:'#3B7DDD',blueDk:'#2C63B8',dark:'#131722',sub:'#787b86',dim:'#cdd3da'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d);
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+const BX=300,BW=230,TOP=240,BOT=880,SPLIT=0.5;
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('TIME VALUE = PAID FOR FUTURE POSSIBILITY',540,80,C.dark,'#fff',24);ctx.restore();}
+  const splitY=BOT-(BOT-TOP)*SPLIT, litA=A(n,110,18);
+  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.blue;ctx.fillRect(BX,TOP,BW,splitY-TOP);ctx.restore();          // time (lit)
+  ctx.save();ctx.globalAlpha=tA*0.28;ctx.fillStyle=C.green;ctx.fillRect(BX,splitY,BW,BOT-splitY);ctx.restore(); // intrinsic (dimmed)
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;T('PREMIUM',BX+BW/2,TOP-26,28,C.dark,800);ctx.restore();}
+  if(litA>0){ctx.save();ctx.globalAlpha=litA;
+    T('TIME VALUE',590,(TOP+splitY)/2-20,40,C.blueDk,800,'left');
+    T('The extra you pay for hope & possibility',590,(TOP+splitY)/2+26,26,C.sub,700,'left');ctx.restore();}
+  const dA=A(n,40,16)*tA;
+  if(dA>0){ctx.save();ctx.globalAlpha=dA*0.6;T('INTRINSIC VALUE',590,(splitY+BOT)/2,30,C.dim,800,'left');ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

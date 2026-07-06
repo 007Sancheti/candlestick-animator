@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Market flat, buyer still losing (theta every day)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Storyboard: price FLAT (no movement) up top, yet TIME VALUE shrinks every single
+// day (theta). A ticking clock drives the days; the time-value bar steps down each
+// day, the eroded slice flashes red, running loss climbs. Label: buyer losing while
+// the market is flat. Frame-driven (window.renderFrame / window.TOTAL_FRAMES) for MP4.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',blue:'#3B7DDD',violet:'#7555CB',red:'#F03A68',dark:'#131722',sub:'#787b86',
+         grid:'rgba(0,0,0,0.05)',panel:'#fbfbfc',border:'#e6e8eb',ghost:'rgba(117,85,203,0.14)'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3),
+      A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+46,h=sz+24;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,14);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+function panel(b,title,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=C.panel;ctx.beginPath();ctx.roundRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,16);ctx.fill();
+  ctx.strokeStyle=C.border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0,16);ctx.stroke();
+  T(title,b.x0+24,b.y0+30,23,C.sub,800,'left');ctx.restore();}
+
+// ── model ──
+const TV0=120, DAYS=12;                       // starting time value (₹), days to expiry
+const prem=[];                                 // theta decay: sqrt → accelerates into expiry
+for(let i=0;i<=DAYS;i++) prem.push(+(TV0*Math.sqrt((DAYS-i)/DAYS)).toFixed(0));
+
+const PP={x0:120,x1:960,y0:168,y1:430};        // top: price (flat)
+const OP={x0:120,x1:960,y0:474,y1:946};        // bottom: time value
+
+// ── timeline ──
+const INTRO=20, DSTEP=26, END=70;
+const T_DAYS=INTRO, TOTAL_FRAMES=INTRO+DAYS*DSTEP+END;
+
+function clock(cx,cy,r,turns){
+  ctx.save();
+  ctx.fillStyle='#fff';ctx.strokeStyle=C.border;ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();ctx.stroke();
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;ctx.strokeStyle=C.sub;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*(r-7),cy+Math.sin(a)*(r-7));ctx.lineTo(cx+Math.cos(a)*(r-3),cy+Math.sin(a)*(r-3));ctx.stroke();}
+  const ah=-Math.PI/2+turns*2*Math.PI;          // hour hand: ~1 turn / day at slow rate
+  const am=-Math.PI/2+turns*2*Math.PI*12;        // minute hand spins fast
+  ctx.lineCap='round';
+  ctx.strokeStyle=C.dark;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(ah)*r*0.5,cy+Math.sin(ah)*r*0.5);ctx.stroke();
+  ctx.strokeStyle=C.red;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(am)*r*0.72,cy+Math.sin(am)*r*0.72);ctx.stroke();
+  ctx.fillStyle=C.dark;ctx.beginPath();ctx.arc(cx,cy,4.5,0,7);ctx.fill();
+  ctx.restore();
+}
+
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('TIME VALUE SHRINKS EVERY DAY',540,70,C.dark,'#fff',27);ctx.restore();}
+  panel(PP,'PRICE — FLAT, NO MOVEMENT',tA);
+  panel(OP,'TIME VALUE (THETA)',tA);
+
+  // day progress
+  const dayF=clamp01((n-T_DAYS)/(DAYS*DSTEP))*DAYS;
+  const di=Math.min(DAYS-1,Math.floor(dayF)), frac=dayF-Math.floor(dayF);
+  const dayShown=Math.min(DAYS,Math.floor(dayF+1e-6));
+  const stepE=ease(frac);
+  const cur=lerp(prem[di],prem[di+1],stepE);          // current time value
+  const lost=Math.round(TV0-cur);
+
+  // ── top: flat price line + steady tag ──
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;
+    const y=(PP.y0+PP.y1)/2+18;
+    ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.setLineDash([5,6]);
+    ctx.beginPath();ctx.moveTo(PP.x0+30,y);ctx.lineTo(PP.x1-30,y);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle=C.dark;ctx.lineWidth=6;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(PP.x0+40,y);ctx.lineTo(PP.x1-150,y);ctx.stroke();
+    // steady price dot + unchanged tag
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(PP.x1-150,y,9,0,7);ctx.fill();
+    ctx.fillStyle=C.dark;ctx.beginPath();ctx.arc(PP.x1-150,y,5.5,0,7);ctx.fill();
+    pill('₹500  ·  0.0%',PP.x1-86,y,C.dark,'#fff',22);
+    ctx.restore();}
+
+  // ── bottom: shrinking time-value bar ──
+  const base=OP.y1-58, maxH=OP.y1-OP.y0-140, bx=OP.x0+150, bw=130;
+  const h=cur/TV0*maxH, hPrev=prem[di]/TV0*maxH;
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;
+    // ghost: original full height
+    ctx.fillStyle=C.ghost;ctx.beginPath();ctx.roundRect(bx-bw/2,base-prem[0]/TV0*maxH,bw,prem[0]/TV0*maxH,[8,8,0,0]);ctx.fill();
+    ctx.strokeStyle='rgba(117,85,203,0.30)';ctx.lineWidth=2;ctx.setLineDash([6,6]);
+    ctx.beginPath();ctx.moveTo(bx-bw/2-14,base-prem[0]/TV0*maxH);ctx.lineTo(bx+bw/2+14,base-prem[0]/TV0*maxH);ctx.stroke();ctx.setLineDash([]);
+    // eroded slice flashing red (the piece lost in the current day)
+    const flash=1-stepE;
+    if(flash>0.02){ctx.globalAlpha=tA*0.55*flash;ctx.fillStyle=C.red;
+      ctx.beginPath();ctx.roundRect(bx-bw/2,base-hPrev,bw,hPrev-h,[6,6,0,0]);ctx.fill();ctx.globalAlpha=tA;}
+    // current bar
+    ctx.fillStyle=C.violet;ctx.beginPath();ctx.roundRect(bx-bw/2,base-h,bw,h,[8,8,0,0]);ctx.fill();
+    // value on bar
+    T('₹'+Math.round(cur),bx,base-h-22,30,C.violet,800);
+    T('time value',bx,base+26,21,C.sub,700);
+    ctx.restore();}
+
+  // decay curve: a dot per elapsed day across the right of the panel
+  const cx0=OP.x0+330, cx1=OP.x1-50;
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;
+    ctx.strokeStyle='rgba(240,58,104,0.35)';ctx.lineWidth=3;ctx.beginPath();
+    for(let i=0;i<=dayShown;i++){const x=lerp(cx0,cx1,i/DAYS),y=base-prem[i]/TV0*maxH;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();
+    for(let i=0;i<=dayShown;i++){const x=lerp(cx0,cx1,i/DAYS),y=base-prem[i]/TV0*maxH;
+      ctx.fillStyle=C.red;ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();}
+    T('expiry',cx1,base+26,19,C.sub,700,'center');
+    ctx.restore();}
+
+  // ── HUD: clock + day counter + running loss ──
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;
+    clock(OP.x1-100,OP.y0+96,46,dayF);
+    T('DAY '+dayShown+' / '+DAYS,OP.x1-100,OP.y0+168,22,C.dark,800);
+    // running loss pill near the bar
+    ctx.globalAlpha=tA;pill('−₹'+lost+' lost',bx,OP.y0+96,C.red,'#fff',24);
+    ctx.restore();}
+
+  // bottom caption
+  const lA=A(n,80,16);
+  if(lA>0){ctx.save();ctx.globalAlpha=lA;
+    T('BUYER LOSING EVEN WHEN THE MARKET IS FLAT',540,1010,28,C.red,800);
+    ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

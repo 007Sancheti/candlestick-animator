@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Buyer vs Seller profit asymmetry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Buy vs Sell — profit asymmetry (companion to the loss/risk slide). On one shared ₹0
+// baseline + a ₹100 PREMIUM line: the BUYER's profit blows past the line and off the top
+// (unlimited); the SELLER's profit is capped exactly at the line (max = premium received).
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',greenT:'rgba(22,192,121,0.08)',red:'#F03A68',dark:'#131722',sub:'#787b86',line:'rgba(0,0,0,0.18)'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+
+const BASE=770, PREMY=560, BX=330, SX=760, BW=150;
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;pill('BUY vs SELL · PROFIT POTENTIAL',540,70,C.dark,'#fff',26);ctx.restore();}
+
+  // ₹0 baseline + column labels + headers
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle=C.dark;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(120,BASE);ctx.lineTo(1010,BASE);ctx.stroke();T('₹0',1030,BASE,24,C.sub,800,'left');
+    T('OPTION BUYER',BX+BW/2,150,30,C.greenDk,800);
+    T('OPTION SELLER',SX+BW/2,150,30,C.dark,800);ctx.restore();}
+
+  // dashed ₹100 PREMIUM line (the cap reference)
+  const pA=A(n,20,16);
+  if(pA>0){ctx.save();ctx.globalAlpha=pA;ctx.strokeStyle=C.line;ctx.lineWidth=3;ctx.setLineDash([10,8]);
+    ctx.beginPath();ctx.moveTo(120,PREMY);ctx.lineTo(1010,PREMY);ctx.stroke();ctx.setLineDash([]);
+    T('₹100 PREMIUM',120,PREMY-16,23,C.sub,800,'left');ctx.restore();}
+
+  // BUYER — green profit ARROW blowing past the premium line, off the top (unlimited)
+  const bGrow=ease(A(n,55,80)), tipY=lerp(BASE,205,bGrow);
+  { const headH=92, headW=210, shaftW=128, cx=BX+BW/2; let hb=tipY+headH; if(hb>BASE-6)hb=BASE-6;
+    ctx.save();ctx.globalAlpha=tA;
+    ctx.fillStyle=C.greenT;ctx.fillRect(cx-headW/2,tipY,headW,BASE-tipY);
+    ctx.fillStyle=C.green;ctx.fillRect(cx-shaftW/2,hb,shaftW,BASE-hb);
+    ctx.beginPath();ctx.moveTo(cx-headW/2,hb);ctx.lineTo(cx+headW/2,hb);ctx.lineTo(cx,tipY);ctx.closePath();ctx.fill();ctx.restore(); }
+  if(bGrow>0.9){ctx.save();ctx.globalAlpha=A(n,150,16);
+    T('PROFIT',520,360,40,C.greenDk,800,'left');T('UNLIMITED',520,408,40,C.greenDk,800,'left');
+    T('↑ no ceiling',520,452,24,C.sub,700,'left');ctx.restore();}
+
+  // SELLER — green profit bar capped exactly at the premium line (max = premium)
+  const sGrow=ease(A(n,150,55)), top=lerp(BASE,PREMY,sGrow), cx=SX+BW/2;
+  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.green;ctx.fillRect(SX,top,BW,BASE-top);ctx.restore();
+  if(sGrow>0.95){ctx.save();ctx.globalAlpha=A(n,210,16);
+    ctx.strokeStyle=C.dark;ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(SX-36,PREMY);ctx.lineTo(SX+BW+36,PREMY);ctx.stroke();
+    T('MAX PROFIT = ₹100',cx,PREMY-58,26,C.greenDk,800);T('capped at the premium',cx,PREMY-26,22,C.sub,700);ctx.restore();}
+
+  const kA=A(n,235,16);
+  if(kA>0){ctx.save();ctx.globalAlpha=kA;pill('BUYER: UNLIMITED UPSIDE  ·  SELLER: CAPPED AT PREMIUM',540,910,C.dark,'#fff',25);ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>

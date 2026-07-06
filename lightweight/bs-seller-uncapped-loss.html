@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<title>share.market — Seller loss uncapped</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
+</head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
+<script>
+// Row 7 — uncovered seller's loss is uncapped. Small green PREMIUM RECEIVED bar at top,
+// then a red loss bar plunging down with no floor; arrow off the bottom. White bg.
+const ctx=document.getElementById('c').getContext('2d');
+const FONT="'Sora',-apple-system,sans-serif";
+const C={bg:'#FFFFFF',green:'#16C079',greenDk:'#34A260',red:'#F03A68',redT:'rgba(240,58,104,0.07)',dark:'#131722',sub:'#787b86'};
+const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
+function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
+function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
+function head(x,y,ang,col,hl){hl=hl||30;ctx.save();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-hl*Math.cos(ang-0.4),y-hl*Math.sin(ang-0.4));ctx.lineTo(x-hl*Math.cos(ang+0.4),y-hl*Math.sin(ang+0.4));ctx.closePath();ctx.fill();ctx.restore();}
+
+const BARX=370, BW=150, PREMY=300;   // premium-received level (near top)
+const TOTAL_FRAMES=300;
+function renderFrame(n){
+  n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
+  const tA=A(n,4,14);
+  if(tA>0){ctx.save();ctx.globalAlpha=tA;
+    T('UNCOVERED SELLER',540,90,42,C.dark,800);pill("LOSS = UNCAPPED",540,150,C.red,'#fff',26);ctx.restore();}
+
+  // premium received (small green) at top
+  const pA=A(n,20,14);
+  if(pA>0){ctx.save();ctx.globalAlpha=pA;ctx.fillStyle=C.green;ctx.beginPath();ctx.roundRect(BARX-BW/2,PREMY-34,BW,34,[10,10,0,0]);ctx.fill();
+    T('PREMIUM RECEIVED  (max profit)',BARX-BW/2,PREMY-58,24,C.greenDk,700,'left');ctx.restore();}
+
+  // loss bar plunging down, no floor
+  const grow=ease(A(n,40,150)), botY=lerp(PREMY+10, 1010, grow);
+  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.redT;ctx.fillRect(BARX-90,PREMY,180,botY-PREMY+40);
+  ctx.fillStyle=C.red;ctx.fillRect(BARX-BW/2,PREMY,BW,botY-PREMY);
+  if(grow>0.85)head(BARX,botY+30,Math.PI/2,C.red,34);
+  ctx.restore();
+
+  const lA=A(n,150,18);
+  if(lA>0){ctx.save();ctx.globalAlpha=lA;
+    T('LOSS KEEPS',640,560,42,C.red,800,'left');T('GROWING',640,610,42,C.red,800,'left');
+    T('no ceiling as market rises',640,668,24,C.sub,700,'left');ctx.restore();}
+}
+window.renderFrame=renderFrame;window.TOTAL_FRAMES=TOTAL_FRAMES;
+const STILL=/[?&]still/.test(location.search),CAPTURE=/[?&]capture/.test(location.search);let raf0=null;
+function preview(ts){if(raf0===null)raf0=ts;const f=Math.floor((ts-raf0)/(1000/30))%(TOTAL_FRAMES+30);renderFrame(Math.min(f,TOTAL_FRAMES-1));requestAnimationFrame(preview);}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{if(STILL)renderFrame(TOTAL_FRAMES-1);else if(!CAPTURE)requestAnimationFrame(preview);window.__chartReady=true;});
+setTimeout(()=>{window.__chartReady=true;},80);
+</script></body></html>
