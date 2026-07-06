@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Call option breakeven (animated, Lightweight Charts)</title>
+<title>candlecast — Call option breakeven (animated, Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -29,8 +29,8 @@
 // Real candles up to "now"; a dashed projection rises above the strike but stalls
 // inside the grey band (still a loss). No brand chrome.
 
-const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
-            strike:'#7555CB', be:'#34A260', greyTxt:'#5b5e6b',
+const C = { bull:'#16A34A', bullBright:'#16C079', bear:'#EF4444',
+            strike:'#6366F1', be:'#16A34A', greyTxt:'#5b5e6b',
             grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
 const FONT = "'Sora', -apple-system, sans-serif";
 function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
@@ -226,7 +226,7 @@ function renderFrame(n){
 
   // GREEN profit zone (above breakeven) — drawn first, behind everything
   if (greenA>0 && yB!=null && yG!=null){ ov.save(); ov.globalAlpha=greenA*0.5;
-    ov.fillStyle='rgba(52,162,96,0.16)'; ov.fillRect(0, yG, RAX, yB-yG); ov.restore();
+    ov.fillStyle='rgba(22,163,74,0.16)'; ov.fillRect(0, yG, RAX, yB-yG); ov.restore();
     ov.save(); ov.globalAlpha=greenA;
     ov.font=`800 27px ${FONT}`; ov.textAlign='left'; ov.textBaseline='middle'; ov.fillStyle=C.bull;
     ov.fillText('PROFIT ZONE', 24, yG+26);
@@ -285,7 +285,7 @@ function renderFrame(n){
   if (cardA>0){ ov.save(); ov.globalAlpha=cardA;
     card([ { t:'BREAKEVEN = STRIKE + PREMIUM' },
            { t:`₹${STRIKE.toLocaleString('en-IN')} + ₹${PREM} = ₹${BREAKEVEN.toLocaleString('en-IN')}`, big:true } ],
-      745, 686, C.be, 'rgba(233,237,255,0.96)'); ov.restore(); }
+      745, 686, C.be, 'rgba(238,242,255,0.96)'); ov.restore(); }
 }
 
 window.renderFrame = renderFrame;

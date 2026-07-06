@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Call option land analogy (clean plate, no text)</title>
+<title>candlecast — Call option land analogy (clean plate, no text)</title>
 <style>
   html,body { margin:0; padding:0; background:#FFFFFF; }
   #wrap { width:1080px; height:1080px; position:relative; }
@@ -19,8 +19,8 @@
 // both bars held. Editors add every caption/number in post. No brand chrome.
 
 const ctx = document.getElementById('c').getContext('2d');
-const C = { bg:'#FFFFFF', grass:'#34A260', grassLite:'#5FBF85', soil:'#9C7A55', soilDark:'#7A5E40',
-            green:'#16C079', red:'#F03A68', purple:'#7555CB', dark:'#131722', sub:'#787b86',
+const C = { bg:'#FFFFFF', grass:'#16A34A', grassLite:'#5FBF85', soil:'#9C7A55', soilDark:'#7A5E40',
+            green:'#16C079', red:'#EF4444', purple:'#6366F1', dark:'#131722', sub:'#787b86',
             gold:'#E8B23A', wall:'#F4ECD8', roof:'#C0506A' };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const ease = t => 1 - Math.pow(1-clamp01(t), 3);

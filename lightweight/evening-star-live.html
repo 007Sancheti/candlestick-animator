@@ -25,8 +25,8 @@ const ctx = canvas.getContext('2d');
 const TV = {
   bg:      '#ffffff',
   gridLine:'#f0f3fa',
-  up:      '#34A260',
-  down:    '#F03A68',
+  up:      '#16A34A',
+  down:    '#EF4444',
   muted:   '#b2b5be',
   dark:    '#131722',
 };
@@ -97,7 +97,7 @@ let tickPaths = CANDLES.map(c => buildTickPath(c));
 function drawGapZone() {
   const gapBot = pY(CANDLES[0].c); // c1 close = 520
   const gapTop = pY(CANDLES[1].o); // c2 open = 548
-  ctx.fillStyle = 'rgba(52,162,96,0.10)';
+  ctx.fillStyle = 'rgba(22,163,74,0.10)';
   ctx.fillRect(CX[0] + CANDLE_W/2 + 10, gapTop, CX[1] - CX[0] - CANDLE_W - 20, gapBot - gapTop);
   ctx.strokeStyle = TV.up; ctx.lineWidth = 1.2; ctx.setLineDash([5,4]); ctx.globalAlpha = 0.5;
   ctx.beginPath(); ctx.moveTo(CX[0] + CANDLE_W/2 + 10, gapTop); ctx.lineTo(CX[1] - CANDLE_W/2 - 10, gapTop); ctx.stroke();

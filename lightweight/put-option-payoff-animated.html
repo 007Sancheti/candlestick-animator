@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Put option payoff (animated, Lightweight Charts)</title>
+<title>candlecast — Put option payoff (animated, Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -29,8 +29,8 @@
 //   "You lose only the 100 premium."                           → −₹100 LOSS ONLY card + hold
 // A put gains when price falls, so the falling path is GREEN (colour = P&L, not direction). No brand chrome.
 
-const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
-            strike:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+const C = { bull:'#16A34A', bullBright:'#16C079', bear:'#EF4444',
+            strike:'#6366F1', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
 const FONT = "'Sora', -apple-system, sans-serif";
 function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
 const rand = lcg(7);
@@ -206,7 +206,7 @@ function renderFrame(n){
   // PROFIT card — lower-left, near the falling green path (beat 4)
   if (profitA>0){ ov.save(); ov.globalAlpha=profitA;
     card([ { t:`₹${VALUE_WIN} − ₹${PREM} = ₹${NET_WIN}` }, { t:`+₹${NET_WIN}  NET PROFIT`, big:true } ],
-      320, 742, C.bull, 'rgba(52,162,96,0.12)'); ov.restore(); }
+      320, 742, C.bull, 'rgba(22,163,74,0.12)'); ov.restore(); }
 
   // LOSS path (flat, above strike) arrowhead + worthless tag (beat 5)
   if (loseFrac>0.12){ ov.save(); ov.globalAlpha=clamp01(loseFrac*1.6);
@@ -218,7 +218,7 @@ function renderFrame(n){
   // LOSS card — upper-left (beat 6)
   if (lossA>0){ ov.save(); ov.globalAlpha=lossA;
     card([ { t:'Premium lost, nothing more' }, { t:`−₹${PREM}  LOSS ONLY`, big:true } ],
-      360, 150, C.bear, 'rgba(240,58,104,0.12)'); ov.restore(); }
+      360, 150, C.bear, 'rgba(239,68,68,0.12)'); ov.restore(); }
 }
 
 window.renderFrame = renderFrame;

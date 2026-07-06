@@ -3,7 +3,7 @@
 <body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
 // CLEAN-PLATE of pv-intrinsic-chart — nifty line + strike dashed + green gap + green bar, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',green:'#16C079',greenT:'rgba(22,192,121,0.18)',strike:'#7555CB',dark:'#131722'};
+const C={bg:'#FFFFFF',green:'#16C079',greenT:'rgba(22,192,121,0.18)',strike:'#6366F1',dark:'#131722'};
 const clamp01=x=>Math.max(0,Math.min(1,x)),ease=t=>1-Math.pow(1-clamp01(t),3),A=(n,t,d)=>clamp01((n-t)/d),lerp=(a,b,t)=>a+(b-a)*t;
 const Pmin=21660,Pmax=22120,PX0=120,PX1=700,Y0=210,Y1=880,Y=p=>lerp(Y1,Y0,(p-Pmin)/(Pmax-Pmin)),SPOT=22000,STR=21800,TOTAL_FRAMES=300;
 function renderFrame(n){n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);

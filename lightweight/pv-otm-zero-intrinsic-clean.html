@@ -3,7 +3,7 @@
 <body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
 // CLEAN-PLATE of pv-otm-zero-intrinsic — strike dashed + nifty line (below) + zero bar, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',red:'#F03A68',strike:'#7555CB',dark:'#131722',zero:'#c6ccd2'};
+const C={bg:'#FFFFFF',red:'#EF4444',strike:'#6366F1',dark:'#131722',zero:'#c6ccd2'};
 const clamp01=x=>Math.max(0,Math.min(1,x)),A=(n,t,d)=>clamp01((n-t)/d),lerp=(a,b,t)=>a+(b-a)*t;
 const Pmin=21560,Pmax=21980,PX0=120,PX1=700,Y0=240,Y1=820,Y=p=>lerp(Y1,Y0,(p-Pmin)/(Pmax-Pmin)),SPOT=21700,STR=21800,TOTAL_FRAMES=300;
 function renderFrame(n){n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);

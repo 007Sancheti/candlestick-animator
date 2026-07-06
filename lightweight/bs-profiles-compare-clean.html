@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Buyer vs Seller profiles (clean plate)</title>
+<title>candlecast — Buyer vs Seller profiles (clean plate)</title>
 <style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
 </head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
 <script>
 // CLEAN-PLATE of bs-profiles-compare.html — two empty profile cards + bullet dots, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',blue:'#3B7DDD',purple:'#7555CB',card:'#f6f7f9',border:'#e6e8eb'};
+const C={bg:'#FFFFFF',blue:'#3B7DDD',purple:'#6366F1',card:'#f6f7f9',border:'#e6e8eb'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), A=(n,t,d)=>clamp01((n-t)/d);
 function col(box,accent,headA,n,t0){
   ctx.save();ctx.globalAlpha=headA;

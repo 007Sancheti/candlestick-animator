@@ -3,7 +3,7 @@
 <body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
 // CLEAN-PLATE of pv-buyer-two-battles — two cards + arrow + clock icons, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',greenDk:'#34A260',red:'#F03A68',card:'#f6f7f9',border:'#e6e8eb'};
+const C={bg:'#FFFFFF',greenDk:'#16A34A',red:'#EF4444',card:'#f6f7f9',border:'#e6e8eb'};
 const clamp01=x=>Math.max(0,Math.min(1,x)),A=(n,t,d)=>clamp01((n-t)/d);
 function card(box,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=C.card;ctx.beginPath();ctx.roundRect(box.x,box.y,box.w,box.h,22);ctx.fill();ctx.strokeStyle=C.border;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(box.x,box.y,box.w,box.h,22);ctx.stroke();ctx.restore();}
 function arrowUR(cx,cy,s,col,a){ctx.save();ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=14;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cx-s,cy+s);ctx.lineTo(cx+s*0.6,cy-s*0.6);ctx.stroke();const ang=Math.atan2(-s*0.6-(s),(s*0.6)-(-s));ctx.beginPath();ctx.moveTo(cx+s*0.6,cy-s*0.6);ctx.lineTo(cx+s*0.6-34*Math.cos(ang-0.5),cy-s*0.6-34*Math.sin(ang-0.5));ctx.lineTo(cx+s*0.6-34*Math.cos(ang+0.5),cy-s*0.6-34*Math.sin(ang+0.5));ctx.closePath();ctx.fill();ctx.restore();}

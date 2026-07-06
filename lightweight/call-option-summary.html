@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Call option summary card (animated)</title>
+<title>candlecast — Call option summary card (animated)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <style>
@@ -23,8 +23,8 @@
 
 const ctx = document.getElementById('c').getContext('2d');
 const FONT = "'Sora', -apple-system, sans-serif";
-const C = { bg:'#FFFFFF', green:'#16C079', greenDk:'#34A260', greenT:'rgba(22,192,121,0.08)',
-            red:'#F03A68', redT:'rgba(240,58,104,0.10)', dark:'#131722', sub:'#787b86', purple:'#7555CB' };
+const C = { bg:'#FFFFFF', green:'#16C079', greenDk:'#16A34A', greenT:'rgba(22,192,121,0.08)',
+            red:'#EF4444', redT:'rgba(239,68,68,0.10)', dark:'#131722', sub:'#787b86', purple:'#6366F1' };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const ease = t => 1 - Math.pow(1-clamp01(t), 3);
 const lerp = (a,b,t) => a+(b-a)*t;

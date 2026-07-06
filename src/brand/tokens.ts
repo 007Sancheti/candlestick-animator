@@ -1,43 +1,46 @@
 /**
- * Share.market brand tokens — the single source of truth for colour, type, and motion.
+ * Palette tokens — the single source of truth for colour, type, and motion.
  * Every chart component imports from here. Never hard-code a hex anywhere else.
+ *
+ * This is a brand-neutral placeholder palette. Swap the hexes below for your own
+ * brand's values to re-skin every chart in one place.
  */
 
 export const COLORS = {
   // Primary palette
-  smartPurple: '#7555CB',
-  spacePurple: '#2F1D59',
-  cleverWhite: '#E9EDFF',
-  atomNeon: '#BCF141',
-  stellarBlue: '#98E5F4',
-  moneyGreen: '#34A260',
+  indigo: '#6366F1',
+  ink: '#1E1B4B',
+  mist: '#EEF2FF',
+  lime: '#A3E635',
+  sky: '#7DD3FC',
+  green: '#16A34A',
 
   // Extended / series
-  atomicTangerine: '#FF945B',
-  goldenTainoi: '#FFBE63',
-  amaranth: '#F03A68',
-  heliotrope: '#DB75FF',
-  mountainMeadow: '#16D678',
-  paleMagenta: '#F887ED',
-  lightSlateBlue: '#5B8FFF',
+  orange: '#FB923C',
+  amber: '#FBBF24',
+  red: '#EF4444',
+  violet: '#C084FC',
+  emerald: '#10B981',
+  pink: '#F0ABFC',
+  blue: '#60A5FA',
 
   // Derived / functional
-  bullish: '#34A260',   // close >= open
-  bearish: '#F03A68',   // close <  open
-  grid: 'rgba(233,237,255,0.08)',
+  bullish: '#16A34A',   // close >= open
+  bearish: '#EF4444',   // close <  open
+  grid: 'rgba(238,242,255,0.08)',
   gridDark: 'rgba(0,0,0,0.06)',
 } as const;
 
 /** Ordered series colours — pull in order when a chart needs N series. */
 export const SERIES = [
-  COLORS.smartPurple,
-  COLORS.moneyGreen,
-  COLORS.stellarBlue,
-  COLORS.atomNeon,
-  COLORS.lightSlateBlue,
-  COLORS.heliotrope,
-  COLORS.atomicTangerine,
-  COLORS.mountainMeadow,
+  COLORS.indigo,
+  COLORS.green,
+  COLORS.sky,
+  COLORS.lime,
+  COLORS.blue,
+  COLORS.violet,
+  COLORS.orange,
+  COLORS.emerald,
 ];
 
 export const FONT = {
@@ -52,29 +55,29 @@ export const FONT = {
   lineHeight: 1.18,
 } as const;
 
-/** Two render modes from the old skill, kept as named presets. */
+/** Two render modes, kept as named presets. */
 export const MODE = {
   // DEFAULT for educational / glossary charts: candles float on white, no axes.
   educationalWhite: {
     pageBg: '#FFFFFF',
     chartBg: '#FFFFFF',
     title: '#1a1a2e',
-    titleAccent: COLORS.smartPurple,
+    titleAccent: COLORS.indigo,
     subtitle: '#666',
-    watermark: COLORS.spacePurple,
+    watermark: COLORS.ink,
     grid: COLORS.gridDark,
-    cardBorder: COLORS.atomNeon,
+    cardBorder: COLORS.lime,
   },
   // Broadcast / b-roll: dark gradient, neon accent. Use when explicitly asked.
   broadcastDark: {
-    pageBg: 'linear-gradient(135deg,#2F1D59 0%,#1a0f38 60%,#0d0820 100%)',
+    pageBg: 'linear-gradient(135deg,#1E1B4B 0%,#151338 60%,#0b0a24 100%)',
     chartBg: 'transparent',
-    title: COLORS.cleverWhite,
-    titleAccent: COLORS.atomNeon,
-    subtitle: 'rgba(233,237,255,0.45)',
-    watermark: COLORS.cleverWhite,
+    title: COLORS.mist,
+    titleAccent: COLORS.lime,
+    subtitle: 'rgba(238,242,255,0.45)',
+    watermark: COLORS.mist,
     grid: COLORS.grid,
-    cardBorder: 'rgba(117,85,203,0.38)',
+    cardBorder: 'rgba(99,102,241,0.38)',
   },
 } as const;
 
@@ -95,16 +98,16 @@ export const GEO = {
 
 /** Muted phase-band fills (read as light tints over white OR dark). */
 export const ZONE_FILLS = {
-  blue: 'rgba(91,143,255,0.16)',
-  green: 'rgba(52,162,96,0.15)',
-  red: 'rgba(240,58,104,0.14)',
-  purple: 'rgba(117,85,203,0.16)',
+  blue: 'rgba(96,165,250,0.16)',
+  green: 'rgba(22,163,74,0.15)',
+  red: 'rgba(239,68,68,0.14)',
+  purple: 'rgba(99,102,241,0.16)',
 } as const;
 
 /** Solid ink per phase band, for the band label text + backing. */
 export const ZONE_INK = {
-  blue: '#5B8FFF',
-  green: '#34A260',
-  red: '#F03A68',
-  purple: '#7555CB',
+  blue: '#60A5FA',
+  green: '#16A34A',
+  red: '#EF4444',
+  purple: '#6366F1',
 } as const;

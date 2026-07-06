@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Seller profits from time decay (candles, clean)</title>
+<title>candlecast — Seller profits from time decay (candles, clean)</title>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
 <style>
-  html,body{margin:0;padding:0;background:#E9EDFF}
+  html,body{margin:0;padding:0;background:#EEF2FF}
   #wrap{width:1080px;height:1080px;position:relative}
   #chart{width:1080px;height:1080px}
 </style>
@@ -12,7 +12,7 @@
 <script>
 // CLEAN-PLATE of pv-seller-benefit-candles — two LWC panes: top FLAT candles, bottom
 // SELLER P&L green histogram growing each day. No overlay text.
-const C={up:'#34A260',down:'#F03A68',green:'#34A260',white:'#E9EDFF',grid:'rgba(47,29,89,0.06)'};
+const C={up:'#16A34A',down:'#EF4444',green:'#16A34A',white:'#EEF2FF',grid:'rgba(30,27,75,0.06)'};
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(6), rand=lcg(17);
 const N=11, t0=Date.UTC(2024,0,1);
@@ -31,9 +31,9 @@ function buildTickPath(c){const open=c.open,close=c.close,high=c.high,low=c.low,
 const tickPaths=price.map(buildTickPath);
 const LWC=LightweightCharts;
 const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
-  layout:{background:{color:C.white},textColor:'rgba(47,29,89,0.55)',fontFamily:'Sora, sans-serif',attributionLogo:false},
+  layout:{background:{color:C.white},textColor:'rgba(30,27,75,0.55)',fontFamily:'Sora, sans-serif',attributionLogo:false},
   grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
-  rightPriceScale:{borderColor:'rgba(47,29,89,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+  rightPriceScale:{borderColor:'rgba(30,27,75,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
 const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
   wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
   autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})},0);

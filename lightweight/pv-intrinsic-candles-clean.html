@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Intrinsic value (candles, clean plate)</title>
+<title>candlecast — Intrinsic value (candles, clean plate)</title>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
 <style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#chart{width:1080px;height:1080px}#ov{position:absolute;left:0;top:0;width:1080px;height:1080px;z-index:5;pointer-events:none}</style>
 </head><body><div id="wrap"><div id="chart"></div><canvas id="ov" width="1080" height="1080"></canvas></div>
 <script>
 // CLEAN-PLATE of pv-intrinsic-candles — animated candles to 22,000 + STRIKE line + the
 // green 200-pt intrinsic band (geometry). No text labels.
-const C={up:'#34A260',down:'#F03A68',greenBand:'rgba(22,192,121,0.16)',strike:'#7555CB',dark:'#131722',grid:'rgba(0,0,0,0.05)'};
+const C={up:'#16A34A',down:'#EF4444',greenBand:'rgba(22,192,121,0.16)',strike:'#6366F1',dark:'#131722',grid:'rgba(0,0,0,0.05)'};
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(9), rand=lcg(21);
 const A=(n,t,d)=>Math.max(0,Math.min(1,(n-t)/d));

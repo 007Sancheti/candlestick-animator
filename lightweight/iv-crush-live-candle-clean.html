@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — IV crush live candle (clean plate)</title>
+<title>candlecast — IV crush live candle (clean plate)</title>
 <style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
 </head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
 <script>
 // CLEAN-PLATE of iv-crush-live-candle — packed thin candles + long live candle + falling
 // premium line. Geometry only, no text. White bg.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',up:'#34A260',down:'#F03A68',red:'#F03A68',redT:'rgba(240,58,104,0.10)',panel:'#fbfbfc',border:'#e6e8eb'};
+const C={bg:'#FFFFFF',up:'#16A34A',down:'#EF4444',red:'#EF4444',redT:'rgba(239,68,68,0.10)',panel:'#fbfbfc',border:'#e6e8eb'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const R=lcg(11);

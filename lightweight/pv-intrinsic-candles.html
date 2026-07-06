@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Intrinsic value 200 (candlestick)</title>
+<title>candlecast — Intrinsic value 200 (candlestick)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -15,8 +15,8 @@
 <script>
 // Row 3 — intrinsic value on a CANDLESTICK chart. Nifty candles end at 22,000; STRIKE
 // 21,800 dashed below; the 200-pt gap between them shaded green = INTRINSIC VALUE = 200.
-const C={up:'#34A260',down:'#F03A68',green:'#16C079',greenDk:'#34A260',greenBand:'rgba(22,192,121,0.16)',
-         strike:'#7555CB',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)'};
+const C={up:'#16A34A',down:'#EF4444',green:'#16C079',greenDk:'#16A34A',greenBand:'rgba(22,192,121,0.16)',
+         strike:'#6366F1',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)'};
 const FONT="'Sora',-apple-system,sans-serif";
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(9), rand=lcg(21);

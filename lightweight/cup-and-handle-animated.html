@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Cup & Handle Breakout (animated, Lightweight Charts)</title>
+<title>candlecast — Cup & Handle Breakout (animated, Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -11,7 +11,7 @@
   #wrap { width:1080px; height:1080px; position:relative; }
   #chart { width:1080px; height:1080px; }
   #cap { position:absolute; left:22px; bottom:18px; z-index:5; font-family:'Sora',sans-serif;
-         font-size:24px; font-weight:800; color:#34A260; pointer-events:none; }
+         font-size:24px; font-weight:800; color:#16A34A; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -24,7 +24,7 @@
 // one forms intrabar (tick by tick), volume grows with it, markers + breakout
 // emphasis appear at the end. Frame-driven (window.renderFrame) for clean MP4.
 
-const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68', grid:'rgba(0,0,0,0.06)', sub:'#787b86' };
+const C = { bull:'#16A34A', bullBright:'#16C079', bear:'#EF4444', grid:'rgba(0,0,0,0.06)', sub:'#787b86' };
 function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
 const rand = lcg(11);
 
@@ -150,7 +150,7 @@ function renderFrame(n) {
     if (j <= fullTo) {
       const d = data[j];
       cArr.push({ time:d.time, open:d.open, high:d.high, low:d.low, close:d.close });
-      vArr.push({ time:d.time, value:d.volume, color: j===LAST ? C.bullBright : (d.up ? 'rgba(52,162,96,0.5)':'rgba(240,58,104,0.5)') });
+      vArr.push({ time:d.time, value:d.volume, color: j===LAST ? C.bullBright : (d.up ? 'rgba(22,163,74,0.5)':'rgba(239,68,68,0.5)') });
     } else if (j === liveIdx) {
       const d = data[j], path = tickPaths[j];
       const ti = Math.max(0, Math.min(path.length-1, Math.floor(frac*(path.length-1))));
@@ -159,7 +159,7 @@ function renderFrame(n) {
       const hi = Math.max(d.open, ...slice), lo = Math.min(d.open, ...slice);
       cArr.push({ time:d.time, open:d.open, high:+hi.toFixed(2), low:+lo.toFixed(2), close:+cur.toFixed(2) });
       const up = cur >= d.open;
-      vArr.push({ time:d.time, value:Math.max(1, Math.round(d.volume*frac)), color: j===LAST ? C.bullBright : (up ? 'rgba(52,162,96,0.5)':'rgba(240,58,104,0.5)') });
+      vArr.push({ time:d.time, value:Math.max(1, Math.round(d.volume*frac)), color: j===LAST ? C.bullBright : (up ? 'rgba(22,163,74,0.5)':'rgba(239,68,68,0.5)') });
     } else {
       cArr.push({ time:data[j].time });   // whitespace keeps the slot
       vArr.push({ time:data[j].time });

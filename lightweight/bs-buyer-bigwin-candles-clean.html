@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Buyer big win (LWC animated candles, clean plate)</title>
+<title>candlecast — Buyer big win (LWC animated candles, clean plate)</title>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
 <style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#chart{width:1080px;height:1080px}</style>
 </head><body><div id="wrap"><div id="chart"></div></div>
 <script>
 // CLEAN-PLATE of bs-buyer-bigwin-candles — same LWC animated candles + START line, no text.
-const C={up:'#34A260',down:'#F03A68',grid:'rgba(0,0,0,0.05)',start:'#9aa0a6'};
+const C={up:'#16A34A',down:'#EF4444',grid:'rgba(0,0,0,0.05)',start:'#9aa0a6'};
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(5), rand=lcg(13);
 const START=100, NG=23;

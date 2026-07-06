@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Long put payoff diagram (Nifty)</title>
+<title>candlecast — Long put payoff diagram (Nifty)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <style>
@@ -23,7 +23,7 @@
 
 const ctx = document.getElementById('c').getContext('2d');
 const FONT = "'Sora', -apple-system, sans-serif";
-const C = { green:'#34A260', greenBright:'#16C079', red:'#F03A68', dark:'#131722',
+const C = { green:'#16A34A', greenBright:'#16C079', red:'#EF4444', dark:'#131722',
             sub:'#9aa0a6', axis:'#d9dde1', zero:'#c6ccd2', grayArrow:'#9aa0a6' };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const ease = t => 1 - Math.pow(1-clamp01(t), 3);
@@ -82,7 +82,7 @@ function renderFrame(n){
   T('NIFTY PRICE AT EXPIRY', 620, 1012, 22, C.sub, 700);
   // subject caption — top-right (the profit side is top-left for a put)
   T('LONG PUT', 936, 96, 34, C.dark, 800, 'right');
-  ctx.fillStyle='rgba(240,58,104,0.14)'; ctx.beginPath(); ctx.roundRect(952,72,72,48,12); ctx.fill();
+  ctx.fillStyle='rgba(239,68,68,0.14)'; ctx.beginPath(); ctx.roundRect(952,72,72,48,12); ctx.fill();
   T('↘', 988, 97, 34, C.red, 800);
   ctx.restore();
 

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Weekend theta question (clean plate)</title>
+<title>candlecast — Weekend theta question (clean plate)</title>
 <style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
 </head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
 <script>
@@ -8,7 +8,7 @@
 // bracket + hovering "?". No word labels. Editors caption. White bg.
 const ctx=document.getElementById('c').getContext('2d');
 const FONT="'Sora',-apple-system,sans-serif";
-const C={bg:'#FFFFFF',green:'#16C079',red:'#F03A68',purple:'#7555CB',sub:'#787b86',border:'#e6e8eb',closed:'#eceef1',closedB:'#d9dde1'};
+const C={bg:'#FFFFFF',green:'#16C079',red:'#EF4444',purple:'#6366F1',sub:'#787b86',border:'#e6e8eb',closed:'#eceef1',closedB:'#d9dde1'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), A=(n,t,d)=>clamp01((n-t)/d);
 function T(s,x,y,sz,col,w){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
 const X0=106, CW=120, GAP=4, ROWY=330, CH=160;

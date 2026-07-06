@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Option time decay / theta (animated, Lightweight Charts)</title>
+<title>candlecast — Option time decay / theta (animated, Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -24,7 +24,7 @@
 // off a cliff in the final days. ATM option, premium = pure time value here,
 // decaying toward ₹0 at expiry on a √(time-left) curve. Frame-driven for MP4.
 
-const C = { prem:'#7555CB', premFill:'rgba(117,85,203,0.10)', bear:'#F03A68',
+const C = { prem:'#6366F1', premFill:'rgba(99,102,241,0.10)', bear:'#EF4444',
             grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
 const FONT = "'Sora', -apple-system, sans-serif";
 
@@ -56,7 +56,7 @@ const chart = LWC.createChart(document.getElementById('chart'), {
   crosshair:{ mode: LWC.CrosshairMode.Normal },
 });
 // area under the premium curve = the eroding time value
-const area = chart.addSeries(LWC.AreaSeries, { lineColor:C.prem, topColor:C.premFill, bottomColor:'rgba(117,85,203,0.02)',
+const area = chart.addSeries(LWC.AreaSeries, { lineColor:C.prem, topColor:C.premFill, bottomColor:'rgba(99,102,241,0.02)',
   lineWidth:4, priceLineVisible:false, lastValueVisible:false, ...fixed });
 
 area.setData(times.map(time=>({time})));

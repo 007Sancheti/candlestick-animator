@@ -3,7 +3,7 @@
 <body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
 // CLEAN-PLATE of pv-time-value-drivers — calendars + two blue bars + vol meter, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',blue:'#3B7DDD',purple:'#7555CB',dark:'#131722',sub:'#787b86',track:'#eceef1'};
+const C={bg:'#FFFFFF',blue:'#3B7DDD',purple:'#6366F1',dark:'#131722',sub:'#787b86',track:'#eceef1'};
 const clamp01=x=>Math.max(0,Math.min(1,x)),ease=t=>1-Math.pow(1-clamp01(t),3),A=(n,t,d)=>clamp01((n-t)/d);
 function cal(cx,cy,dots,a){ctx.save();ctx.globalAlpha=a;const w=150,h=120,x=cx-w/2,y=cy-h/2;ctx.fillStyle='#fff';ctx.strokeStyle=C.dark;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x,y,w,h,12);ctx.fill();ctx.stroke();ctx.fillStyle=C.purple;ctx.beginPath();ctx.roundRect(x,y,w,32,[12,12,0,0]);ctx.fill();ctx.fillStyle=C.dark;ctx.fillRect(x+26,y-9,9,18);ctx.fillRect(x+w-35,y-9,9,18);ctx.fillStyle=C.sub;for(let i=0;i<dots;i++){const c=i%5,r=Math.floor(i/5);ctx.beginPath();ctx.arc(x+30+c*24,y+58+r*22,5,0,7);ctx.fill();}ctx.restore();}
 const TOTAL_FRAMES=320;

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Support & Resistance (Lightweight Charts)</title>
+<title>candlecast — Support & Resistance (Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -14,7 +14,7 @@
   #legend .t { font-size:20px; font-weight:800; }
   #legend .r { font-weight:700; }
   #brand { position:absolute; right:18px; top:14px; z-index:5; text-align:right; }
-  #brand .a { font-size:18px; font-weight:800; color:#7555CB; }
+  #brand .a { font-size:18px; font-weight:800; color:#6366F1; }
   #brand .b { font-size:11px; font-weight:600; color:#787b86; letter-spacing:.5px; }
 </style>
 </head>
@@ -22,11 +22,11 @@
 <div id="wrap">
   <div id="chart"></div>
   <div id="legend"></div>
-  <div id="brand"><div class="a">share●market</div><div class="b">A PhonePe Product</div></div>
+  <div id="brand"><div class="a">share●market</div><div class="b">chart animations</div></div>
 </div>
 <script>
 // brand palette (matches src/brand/tokens.ts)
-const C = { bull:'#34A260', bear:'#F03A68', sup:'#34A260', res:'#F03A68', grid:'rgba(0,0,0,0.06)', sub:'#787b86' };
+const C = { bull:'#16A34A', bear:'#EF4444', sup:'#16A34A', res:'#EF4444', grid:'rgba(0,0,0,0.06)', sub:'#787b86' };
 
 // deterministic seeded RNG
 function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
@@ -84,7 +84,7 @@ candle.createPriceLine({ price:R, color:C.res, lineWidth:2, lineStyle:2, axisLab
 candle.createPriceLine({ price:S, color:C.sup, lineWidth:2, lineStyle:2, axisLabelVisible:true, title:'Support' });
 
 try { LWC.createTextWatermark(chart.panes()[0], { horzAlign:'center', vertAlign:'center',
-  lines:[{ text:'share●market', color:'rgba(117,85,203,0.10)', fontSize:60, fontStyle:'bold', fontFamily:'Sora' }] }); } catch(e){}
+  lines:[{ text:'share●market', color:'rgba(99,102,241,0.10)', fontSize:60, fontStyle:'bold', fontFamily:'Sora' }] }); } catch(e){}
 
 chart.timeScale().fitContent();
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Call option payoff (clean plate, no annotations)</title>
+<title>candlecast — Call option payoff (clean plate, no annotations)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -25,8 +25,8 @@
 // and a dashed EXPIRY guide appear on beat, then the GREEN profit path grows, then
 // the RED loss path. Editors lay their own callouts + the voice-over on top.
 
-const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
-            strike:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
+const C = { bull:'#16A34A', bullBright:'#16C079', bear:'#EF4444',
+            strike:'#6366F1', grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
 function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
 const rand = lcg(7);
 

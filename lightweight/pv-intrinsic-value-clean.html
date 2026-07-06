@@ -1,15 +1,15 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><title>pv intrinsic split clean (brand)</title>
-<style>html,body{margin:0;padding:0;background:#E9EDFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style></head>
+<style>html,body{margin:0;padding:0;background:#EEF2FF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style></head>
 <body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
 // CLEAN-PLATE of pv-intrinsic-value — premium bar builds, splits: bottom Money Green
 // (intrinsic) + dimmed top (time value) + divider + ₹0 baseline. Brand colours, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#E9EDFF',green:'#34A260',purple:'#7555CB',space:'#2F1D59'};
+const C={bg:'#EEF2FF',green:'#16A34A',purple:'#6366F1',space:'#1E1B4B'};
 const clamp01=x=>Math.max(0,Math.min(1,x)),ease=t=>1-Math.pow(1-clamp01(t),3),A=(n,t,d)=>clamp01((n-t)/d),lerp=(a,b,t)=>a+(b-a)*t;
 const BX=330,BW=210,TOP=250,BOT=880,SPLIT=0.5,splitY=BOT-(BOT-TOP)*SPLIT,TOTAL_FRAMES=300;
 function renderFrame(n){n=((n%TOTAL_FRAMES)+TOTAL_FRAMES)%TOTAL_FRAMES;ctx.fillStyle=C.bg;ctx.fillRect(0,0,1080,1080);
  const tA=A(n,4,14);
- ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle='rgba(47,29,89,0.25)';ctx.lineWidth=3;ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(180,BOT);ctx.lineTo(720,BOT);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+ ctx.save();ctx.globalAlpha=tA;ctx.strokeStyle='rgba(30,27,75,0.25)';ctx.lineWidth=3;ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(180,BOT);ctx.lineTo(720,BOT);ctx.stroke();ctx.setLineDash([]);ctx.restore();
  const grow=ease(A(n,14,56)),curTop=lerp(BOT,TOP,grow);
  ctx.save();ctx.globalAlpha=tA;ctx.fillStyle=C.purple;ctx.fillRect(BX,curTop,BW,BOT-curTop);ctx.restore();
  const splitA=A(n,90,20);

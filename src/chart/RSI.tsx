@@ -11,7 +11,7 @@ import { COLORS, FONT } from '../brand/tokens';
 import type { Series } from './indicators';
 import type { Plot, Scales } from './scales';
 
-const RSI_COLOR = COLORS.smartPurple;
+const RSI_COLOR = COLORS.indigo;
 
 interface Props {
   rsi: Series;
@@ -38,11 +38,11 @@ export const RSI: React.FC<Props> = ({ rsi, scales, plot, period, gridColor, axi
       {/* panel frame */}
       <rect x={plot.x} y={plot.y} width={plot.w} height={plot.h} fill="none" stroke={gridColor} strokeWidth={1} />
       {/* overbought / oversold tint */}
-      <rect x={plot.x} y={plot.y} width={plot.w} height={y70 - plot.y} fill={COLORS.amaranth} opacity={0.05} />
-      <rect x={plot.x} y={y30} width={plot.w} height={plot.y + plot.h - y30} fill={COLORS.moneyGreen} opacity={0.05} />
+      <rect x={plot.x} y={plot.y} width={plot.w} height={y70 - plot.y} fill={COLORS.red} opacity={0.05} />
+      <rect x={plot.x} y={y30} width={plot.w} height={plot.y + plot.h - y30} fill={COLORS.green} opacity={0.05} />
       {/* guide lines */}
-      <line x1={plot.x} y1={y70} x2={plot.x + plot.w} y2={y70} stroke={COLORS.amaranth} strokeWidth={1} strokeDasharray="6 4" opacity={0.7} />
-      <line x1={plot.x} y1={y30} x2={plot.x + plot.w} y2={y30} stroke={COLORS.moneyGreen} strokeWidth={1} strokeDasharray="6 4" opacity={0.7} />
+      <line x1={plot.x} y1={y70} x2={plot.x + plot.w} y2={y70} stroke={COLORS.red} strokeWidth={1} strokeDasharray="6 4" opacity={0.7} />
+      <line x1={plot.x} y1={y30} x2={plot.x + plot.w} y2={y30} stroke={COLORS.green} strokeWidth={1} strokeDasharray="6 4" opacity={0.7} />
       {/* RSI line */}
       <polyline points={pts.join(' ')} fill="none" stroke={RSI_COLOR} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
       {/* right-edge scale */}

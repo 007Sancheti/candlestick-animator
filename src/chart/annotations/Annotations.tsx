@@ -14,9 +14,9 @@ import { candleBox, type Scales } from '../scales';
 import { layoutLabels, type Box, type LabelRequest, type PlacedLabel } from './layout';
 
 function trendColor(t?: TrendColor): string {
-  if (t === 'bullish') return COLORS.moneyGreen;
-  if (t === 'bearish') return COLORS.amaranth;
-  return COLORS.smartPurple;
+  if (t === 'bullish') return COLORS.green;
+  if (t === 'bearish') return COLORS.red;
+  return COLORS.indigo;
 }
 
 /** SVG arrowhead points for a line ending at (x2,y2) coming from (x1,y1). */
@@ -94,7 +94,7 @@ export const Annotations: React.FC<Props> = ({ annotations, candles, scales, opa
           lines: a.label.split('\n'),
           fontSize: 26,
           fontWeight: FONT.weight.bold,
-          color: COLORS.smartPurple,
+          color: COLORS.indigo,
           preferSides: a.direction === 'down' ? ['top', 'left'] : ['bottom', 'left'],
         });
         reqOwner.push(ai);
@@ -162,7 +162,7 @@ export const Annotations: React.FC<Props> = ({ annotations, candles, scales, opa
         lines: a.text.split('\n'),
         fontSize: 20,
         fontWeight: FONT.weight.bold,
-        color: COLORS.heliotrope,
+        color: COLORS.violet,
         align: 'left',
         preferSides: ['right', 'top', 'bottom'],
       });

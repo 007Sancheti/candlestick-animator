@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Call option breakeven (clean plate, Lightweight Charts)</title>
+<title>candlecast — Call option breakeven (clean plate, Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -24,8 +24,8 @@
 // dashed breakeven + grey loss band + green profit zone + the projection path only.
 // For editors who add their own callouts in post.
 
-const C = { bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
-            strike:'#7555CB', be:'#34A260',
+const C = { bull:'#16A34A', bullBright:'#16C079', bear:'#EF4444',
+            strike:'#6366F1', be:'#16A34A',
             grid:'rgba(0,0,0,0.06)', sub:'#787b86', dark:'#131722' };
 function lcg(seed){ let s=seed>>>0||1; return ()=>{ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/0x100000000; }; }
 const rand = lcg(11);
@@ -162,7 +162,7 @@ function renderFrame(n){
   const yS = yAt(STRIKE), yB = yAt(BREAKEVEN), yG = yAt(GREEN_TOP);
 
   if (greenA>0 && yB!=null && yG!=null){ ov.save(); ov.globalAlpha=greenA*0.5;
-    ov.fillStyle='rgba(52,162,96,0.16)'; ov.fillRect(0, yG, RAX, yB-yG); ov.restore(); }
+    ov.fillStyle='rgba(22,163,74,0.16)'; ov.fillRect(0, yG, RAX, yB-yG); ov.restore(); }
   if (greyA>0 && yS!=null && yB!=null){ ov.save(); ov.globalAlpha=greyA;
     ov.fillStyle='rgba(120,123,134,0.20)'; ov.fillRect(0, yB, RAX, yS-yB); ov.restore(); }
   if (strikeA>0 && yS!=null){ ov.save(); ov.globalAlpha=strikeA; dashed(yS, C.strike); ov.restore(); }

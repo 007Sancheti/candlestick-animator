@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Lightweight Charts</title>
+<title>candlecast — Lightweight Charts</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <!-- TradingView Lightweight Charts v5 (standalone, production) -->
@@ -19,7 +19,7 @@
   #legend .t { font-size:20px; font-weight:800; margin-bottom:4px; }
   #legend .r { font-weight:700; }
   #brand { position:absolute; right:18px; top:14px; z-index:5; text-align:right; font-family:'Sora',sans-serif; }
-  #brand .a { font-size:18px; font-weight:800; color:#7555CB; }
+  #brand .a { font-size:18px; font-weight:800; color:#6366F1; }
   #brand .b { font-size:11px; font-weight:600; color:var(--sub); letter-spacing:.5px; }
 </style>
 </head>
@@ -27,13 +27,13 @@
 <div id="wrap">
   <div id="chart"></div>
   <div id="legend"></div>
-  <div id="brand"><div class="a">share●market</div><div class="b">A PhonePe Product</div></div>
+  <div id="brand"><div class="a">share●market</div><div class="b">chart animations</div></div>
 </div>
 <script>
 // ── brand palette (matches src/brand/tokens.ts) ─────────────────────────────
 const C = {
-  bull:'#34A260', bear:'#F03A68', ma:'#FF945B', ema:'#7555CB',
-  band:'#5B8FFF', rsi:'#7555CB', grid:'rgba(0,0,0,0.06)', sub:'#787b86', ink:'#1a1a2e',
+  bull:'#16A34A', bear:'#EF4444', ma:'#FB923C', ema:'#6366F1',
+  band:'#60A5FA', rsi:'#6366F1', grid:'rgba(0,0,0,0.06)', sub:'#787b86', ink:'#1a1a2e',
 };
 
 // ── deterministic data (seeded LCG → same chart every run) ──────────────────
@@ -106,7 +106,7 @@ candle.createPriceLine({ price:+lo.toFixed(1), color:C.bull, lineWidth:1, lineSt
 
 // Volume histogram (pane 1)
 const vol = chart.addSeries(LWC.HistogramSeries, { priceFormat:{ type:'volume' }, priceScaleId:'' }, 1);
-vol.setData(data.map(d=>({ time:d.time, value:d.volume, color: d.up ? 'rgba(52,162,96,0.5)':'rgba(240,58,104,0.5)' })));
+vol.setData(data.map(d=>({ time:d.time, value:d.volume, color: d.up ? 'rgba(22,163,74,0.5)':'rgba(239,68,68,0.5)' })));
 
 // RSI (pane 2) with 70/30 guides
 const rsiS = chart.addSeries(LWC.LineSeries, { color:C.rsi, lineWidth:2, priceLineVisible:false }, 2);
@@ -128,7 +128,7 @@ try { const pn=chart.panes(); pn[0].setStretchFactor(2.4); pn[1]&&pn[1].setStret
 
 // watermark
 try { LWC.createTextWatermark(chart.panes()[0], { horzAlign:'center', vertAlign:'center',
-  lines:[{ text:'share●market', color:'rgba(117,85,203,0.10)', fontSize:64, fontStyle:'bold', fontFamily:'Sora' }] }); } catch(e){}
+  lines:[{ text:'share●market', color:'rgba(99,102,241,0.10)', fontSize:64, fontStyle:'bold', fontFamily:'Sora' }] }); } catch(e){}
 
 chart.timeScale().fitContent();
 

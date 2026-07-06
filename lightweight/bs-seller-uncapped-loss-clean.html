@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Seller uncapped loss (clean plate)</title>
+<title>candlecast — Seller uncapped loss (clean plate)</title>
 <style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
 </head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
 <script>
 // CLEAN-PLATE of bs-seller-uncapped-loss.html — geometry only, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',green:'#16C079',red:'#F03A68',redT:'rgba(240,58,104,0.07)'};
+const C={bg:'#FFFFFF',green:'#16C079',red:'#EF4444',redT:'rgba(239,68,68,0.07)'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
 function head(x,y,ang,col,hl){hl=hl||30;ctx.save();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-hl*Math.cos(ang-0.4),y-hl*Math.sin(ang-0.4));ctx.lineTo(x-hl*Math.cos(ang+0.4),y-hl*Math.sin(ang+0.4));ctx.closePath();ctx.fill();ctx.restore();}
 const BARX=370,BW=150,PREMY=300,TOTAL_FRAMES=300;

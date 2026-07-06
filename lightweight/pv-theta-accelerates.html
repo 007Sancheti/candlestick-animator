@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Theta accelerates near expiry</title>
+<title>candlecast — Theta accelerates near expiry</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
@@ -10,7 +10,7 @@
 // Gentle early, drops sharply in the final days (highlighted red).
 const ctx=document.getElementById('c').getContext('2d');
 const FONT="'Sora',-apple-system,sans-serif";
-const C={bg:'#FFFFFF',blue:'#3B7DDD',blueT:'rgba(59,125,221,0.10)',red:'#F03A68',dark:'#131722',sub:'#787b86',axis:'#d9dde1'};
+const C={bg:'#FFFFFF',blue:'#3B7DDD',blueT:'rgba(59,125,221,0.10)',red:'#EF4444',dark:'#131722',sub:'#787b86',axis:'#d9dde1'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
 function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
 function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ctx.font=`800 ${sz}px ${FONT}`;const w=ctx.measureText(s).width+44,h=sz+22;ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(cx-w/2,cy-h/2,w,h,13);ctx.fill();ctx.fillStyle=fg||'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,cx,cy+1);}
@@ -41,7 +41,7 @@ function renderFrame(n){
   ctx.restore();
   // highlight final days
   const hA=A(n,180,18);
-  if(hA>0){ctx.save();ctx.globalAlpha=hA;ctx.fillStyle='rgba(240,58,104,0.08)';ctx.fillRect(pts[redStart][0],Y0-20,X1-pts[redStart][0],Y1-(Y0-20));
+  if(hA>0){ctx.save();ctx.globalAlpha=hA;ctx.fillStyle='rgba(239,68,68,0.08)';ctx.fillRect(pts[redStart][0],Y0-20,X1-pts[redStart][0],Y1-(Y0-20));
     T('STEEPEST DECAY',pts[redStart][0]+ (X1-pts[redStart][0])/2, Y0+20,26,C.red,800);
     T('final 3–5 days',pts[redStart][0]+(X1-pts[redStart][0])/2,Y0+54,22,C.sub,700);ctx.restore();}
 }

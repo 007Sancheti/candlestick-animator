@@ -3,7 +3,7 @@
 <body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div><script>
 // CLEAN-PLATE of iv-buyer-trap — geometry only: green up arrow (direction) + red P&L bar (loss). No text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',green:'#16C079',red:'#F03A68',card:'#f6f7f9',border:'#e6e8eb',zero:'#c6ccd2'};
+const C={bg:'#FFFFFF',green:'#16C079',red:'#EF4444',card:'#f6f7f9',border:'#e6e8eb',zero:'#c6ccd2'};
 const clamp01=x=>Math.max(0,Math.min(1,x)),ease=t=>1-Math.pow(1-clamp01(t),3),A=(n,t,d)=>clamp01((n-t)/d),lerp=(a,b,t)=>a+(b-a)*t;
 function card(b,a){ctx.save();ctx.globalAlpha=a;ctx.fillStyle=C.card;ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,22);ctx.fill();ctx.strokeStyle=C.border;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,22);ctx.stroke();ctx.restore();}
 function head(x,y,ang,col,hl){hl=hl||34;ctx.save();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-hl*Math.cos(ang-0.4),y-hl*Math.sin(ang-0.4));ctx.lineTo(x-hl*Math.cos(ang+0.4),y-hl*Math.sin(ang+0.4));ctx.closePath();ctx.fill();ctx.restore();}

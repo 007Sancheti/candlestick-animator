@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Holding too long: premium gone, then expiry-day sharp move (candles)</title>
+<title>candlecast — Holding too long: premium gone, then expiry-day sharp move (candles)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -19,9 +19,9 @@
 // already gone, so it's too late. Frame-driven (renderFrame / TOTAL_FRAMES) + mp4.sh.
 // ANNOTATED cut. Clean plate = pv-expiry-holding-too-long-clean.html (ANNOT=false).
 const ANNOT = true;
-const C={up:'#34A260',down:'#F03A68',purple:'#7555CB',space:'#2F1D59',white:'#FFFFFF',
-         sub:'#787b86',grid:'rgba(47,29,89,0.06)',panel:'#fbfbfc',border:'#e6e8eb',
-         ghost:'rgba(117,85,203,0.13)'};
+const C={up:'#16A34A',down:'#EF4444',purple:'#6366F1',space:'#1E1B4B',white:'#FFFFFF',
+         sub:'#787b86',grid:'rgba(30,27,75,0.06)',panel:'#fbfbfc',border:'#e6e8eb',
+         ghost:'rgba(99,102,241,0.13)'};
 const FONT="'Sora',-apple-system,sans-serif";
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(13);
@@ -53,7 +53,7 @@ const LWC=LightweightCharts;
 const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
   layout:{background:{color:C.white},textColor:C.sub,fontFamily:'Sora, sans-serif',attributionLogo:false},
   grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
-  rightPriceScale:{borderColor:'rgba(47,29,89,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+  rightPriceScale:{borderColor:'rgba(30,27,75,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
 const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
   wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
   autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})});
@@ -66,7 +66,7 @@ const ov=document.getElementById('ov').getContext('2d');
 function T(s,x,y,sz,col,w,a,b){ov.font=`${w||800} ${sz}px ${FONT}`;ov.textAlign=a||'center';ov.textBaseline=b||'middle';ov.fillStyle=col;ov.fillText(s,x,y);}
 function pill(s,cx,cy,bg,fg,sz){sz=sz||26;ov.font=`800 ${sz}px ${FONT}`;const w=ov.measureText(s).width+44,h=sz+22;ov.fillStyle=bg;ov.beginPath();ov.roundRect(cx-w/2,cy-h/2,w,h,13);ov.fill();ov.fillStyle=fg||'#fff';ov.textAlign='center';ov.textBaseline='middle';ov.fillText(s,cx,cy+1);}
 function clock(cx,cy,r,turns){ov.save();
-  ov.fillStyle=C.white;ov.strokeStyle='rgba(47,29,89,0.22)';ov.lineWidth=3;
+  ov.fillStyle=C.white;ov.strokeStyle='rgba(30,27,75,0.22)';ov.lineWidth=3;
   ov.beginPath();ov.arc(cx,cy,r,0,7);ov.fill();ov.stroke();
   for(let k=0;k<12;k++){const a=k*Math.PI/6;ov.strokeStyle=C.sub;ov.lineWidth=2;
     ov.beginPath();ov.moveTo(cx+Math.cos(a)*(r-6),cy+Math.sin(a)*(r-6));ov.lineTo(cx+Math.cos(a)*(r-2),cy+Math.sin(a)*(r-2));ov.stroke();}
@@ -139,7 +139,7 @@ function renderFrame(n){
 
   // ghost = premium paid; baseline guide
   ov.save();ov.fillStyle=C.ghost;ov.beginPath();ov.roundRect(BX-BW/2,yP(P0),BW,BASE-yP(P0),[8,8,0,0]);ov.fill();
-  ov.strokeStyle='rgba(117,85,203,0.28)';ov.lineWidth=2;ov.setLineDash([6,6]);
+  ov.strokeStyle='rgba(99,102,241,0.28)';ov.lineWidth=2;ov.setLineDash([6,6]);
   ov.beginPath();ov.moveTo(BX-BW/2-12,yP(P0));ov.lineTo(BX+BW/2+12,yP(P0));ov.stroke();ov.setLineDash([]);ov.restore();
 
   // slice eroded THIS day, flashing red
@@ -152,7 +152,7 @@ function renderFrame(n){
   if(ANNOT){T('₹'+Math.round(curP),BX,yP(curP)-22,30,C.purple,800);T('premium left',BX,BASE+26,20,C.sub,700);}
 
   // decay curve — one point per elapsed day
-  ov.save();ov.strokeStyle='rgba(240,58,104,0.4)';ov.lineWidth=3;ov.beginPath();
+  ov.save();ov.strokeStyle='rgba(239,68,68,0.4)';ov.lineWidth=3;ov.beginPath();
   for(let d=0;d<=Math.floor(dayFloat);d++){const x=lerp(CX0,CX1,d/LAST),y=yP(premAt(d));d?ov.lineTo(x,y):ov.moveTo(x,y);}
   ov.lineTo(lerp(CX0,CX1,dayFloat/LAST),yP(curP));ov.stroke();
   for(let d=0;d<=Math.floor(dayFloat);d++){const x=lerp(CX0,CX1,d/LAST),y=yP(premAt(d));ov.fillStyle=C.down;ov.beginPath();ov.arc(x,y,4,0,7);ov.fill();}

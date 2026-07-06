@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Moneyness: ITM / ATM / OTM vs spot (candles)</title>
+<title>candlecast — Moneyness: ITM / ATM / OTM vs spot (candles)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -19,8 +19,8 @@
 // shown for a CALL. Frame-driven (renderFrame / TOTAL_FRAMES) + mp4.sh.
 // ANNOTATED cut. Clean plate = pv-moneyness-itm-atm-otm-clean.html (ANNOT=false).
 const ANNOT = true;
-const C={up:'#34A260',down:'#F03A68',purple:'#7555CB',space:'#2F1D59',white:'#FFFFFF',
-         sub:'#787b86',grid:'rgba(47,29,89,0.06)'};
+const C={up:'#16A34A',down:'#EF4444',purple:'#6366F1',space:'#1E1B4B',white:'#FFFFFF',
+         sub:'#787b86',grid:'rgba(30,27,75,0.06)'};
 const FONT="'Sora',-apple-system,sans-serif";
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(21);
@@ -47,7 +47,7 @@ const LWC=LightweightCharts;
 const chart=LWC.createChart(document.getElementById('chart'),{width:1080,height:1080,
   layout:{background:{color:C.white},textColor:C.sub,fontFamily:'Sora, sans-serif',attributionLogo:false},
   grid:{vertLines:{color:'rgba(0,0,0,0)'},horzLines:{color:C.grid}},
-  rightPriceScale:{borderColor:'rgba(47,29,89,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
+  rightPriceScale:{borderColor:'rgba(30,27,75,0.12)'},timeScale:{visible:false},crosshair:{mode:LWC.CrosshairMode.Normal}});
 const candle=chart.addSeries(LWC.CandlestickSeries,{upColor:C.up,downColor:C.down,borderUpColor:C.up,borderDownColor:C.down,
   wickUpColor:C.up,wickDownColor:C.down,priceFormat:{type:'price',precision:0,minMove:1},
   autoscaleInfoProvider:()=>({priceRange:{minValue:minP,maxValue:maxP}})});

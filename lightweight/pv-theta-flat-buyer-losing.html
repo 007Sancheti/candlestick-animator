@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Market flat, buyer still losing (theta every day)</title>
+<title>candlecast — Market flat, buyer still losing (theta every day)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <style>html,body{margin:0;padding:0;background:#FFFFFF;font-family:'Sora',sans-serif}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
@@ -12,8 +12,8 @@
 // the market is flat. Frame-driven (window.renderFrame / window.TOTAL_FRAMES) for MP4.
 const ctx=document.getElementById('c').getContext('2d');
 const FONT="'Sora',-apple-system,sans-serif";
-const C={bg:'#FFFFFF',blue:'#3B7DDD',violet:'#7555CB',red:'#F03A68',dark:'#131722',sub:'#787b86',
-         grid:'rgba(0,0,0,0.05)',panel:'#fbfbfc',border:'#e6e8eb',ghost:'rgba(117,85,203,0.14)'};
+const C={bg:'#FFFFFF',blue:'#3B7DDD',violet:'#6366F1',red:'#EF4444',dark:'#131722',sub:'#787b86',
+         grid:'rgba(0,0,0,0.05)',panel:'#fbfbfc',border:'#e6e8eb',ghost:'rgba(99,102,241,0.14)'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3),
       A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
 function T(s,x,y,sz,col,w,a,b){ctx.font=`${w||800} ${sz}px ${FONT}`;ctx.textAlign=a||'center';ctx.textBaseline=b||'middle';ctx.fillStyle=col;ctx.fillText(s,x,y);}
@@ -85,7 +85,7 @@ function renderFrame(n){
   if(tA>0){ctx.save();ctx.globalAlpha=tA;
     // ghost: original full height
     ctx.fillStyle=C.ghost;ctx.beginPath();ctx.roundRect(bx-bw/2,base-prem[0]/TV0*maxH,bw,prem[0]/TV0*maxH,[8,8,0,0]);ctx.fill();
-    ctx.strokeStyle='rgba(117,85,203,0.30)';ctx.lineWidth=2;ctx.setLineDash([6,6]);
+    ctx.strokeStyle='rgba(99,102,241,0.30)';ctx.lineWidth=2;ctx.setLineDash([6,6]);
     ctx.beginPath();ctx.moveTo(bx-bw/2-14,base-prem[0]/TV0*maxH);ctx.lineTo(bx+bw/2+14,base-prem[0]/TV0*maxH);ctx.stroke();ctx.setLineDash([]);
     // eroded slice flashing red (the piece lost in the current day)
     const flash=1-stepE;
@@ -101,7 +101,7 @@ function renderFrame(n){
   // decay curve: a dot per elapsed day across the right of the panel
   const cx0=OP.x0+330, cx1=OP.x1-50;
   if(tA>0){ctx.save();ctx.globalAlpha=tA;
-    ctx.strokeStyle='rgba(240,58,104,0.35)';ctx.lineWidth=3;ctx.beginPath();
+    ctx.strokeStyle='rgba(239,68,68,0.35)';ctx.lineWidth=3;ctx.beginPath();
     for(let i=0;i<=dayShown;i++){const x=lerp(cx0,cx1,i/DAYS),y=base-prem[i]/TV0*maxH;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();
     for(let i=0;i<=dayShown;i++){const x=lerp(cx0,cx1,i/DAYS),y=base-prem[i]/TV0*maxH;
       ctx.fillStyle=C.red;ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();}

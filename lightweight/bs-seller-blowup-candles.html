@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Seller: small wins, one bad trade (LWC, animated candles)</title>
+<title>candlecast — Seller: small wins, one bad trade (LWC, animated candles)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -16,7 +16,7 @@
 // Row 9 — seller's equity (TradingView Lightweight Charts), each candle forming intrabar
 // left→right. MANY thin green months (premium collected) climbing, then ONE big red
 // candle (unhedged loss) closing below START. Thin packed candles per the skill rule.
-const C={up:'#34A260',down:'#F03A68',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)',start:'#9aa0a6'};
+const C={up:'#16A34A',down:'#EF4444',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)',start:'#9aa0a6'};
 const FONT="'Sora',-apple-system,sans-serif";
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(7), rand=lcg(13);

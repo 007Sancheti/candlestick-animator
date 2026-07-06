@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Cup & Handle Breakout (Lightweight Charts)</title>
+<title>candlecast — Cup & Handle Breakout (Lightweight Charts)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <!-- TradingView Lightweight Charts v5 (standalone, production) -->
@@ -13,7 +13,7 @@
   #chart { width:1080px; height:1080px; }
   /* segment label — chart annotation, NOT brand chrome */
   #cap { position:absolute; left:22px; bottom:18px; z-index:5; font-family:'Sora',sans-serif;
-         font-size:24px; font-weight:800; color:#34A260; pointer-events:none; }
+         font-size:24px; font-weight:800; color:#16A34A; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -24,7 +24,7 @@
 <script>
 // ── brand palette (matches src/brand/tokens.ts) ──
 const C = {
-  bull:'#34A260', bullBright:'#16C079', bear:'#F03A68',
+  bull:'#16A34A', bullBright:'#16C079', bear:'#EF4444',
   grid:'rgba(0,0,0,0.06)', sub:'#787b86',
 };
 
@@ -94,7 +94,7 @@ candle.createPriceLine({ price:R, color:C.bear, lineWidth:2, lineStyle:2, axisLa
 const vol = chart.addSeries(LWC.HistogramSeries, { priceFormat:{ type:'volume' }, priceScaleId:'' }, 1);
 vol.setData(data.map((d,i)=>({
   time:d.time, value:d.volume,
-  color: i===LAST ? C.bullBright : (d.up ? 'rgba(52,162,96,0.5)' : 'rgba(240,58,104,0.5)'),
+  color: i===LAST ? C.bullBright : (d.up ? 'rgba(22,163,74,0.5)' : 'rgba(239,68,68,0.5)'),
 })));
 vol.createPriceLine({ price:avgVol, color:C.sub, lineWidth:1, lineStyle:2, axisLabelVisible:true, title:'20-day avg' });
 

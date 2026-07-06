@@ -12,8 +12,8 @@ import type { Bands, Series } from './indicators';
 import type { Scales } from './scales';
 
 /** brand colours assigned to MA periods in order (distinct, on-brand) */
-const MA_COLORS = [COLORS.atomicTangerine, COLORS.smartPurple, COLORS.mountainMeadow, COLORS.goldenTainoi];
-export const BB_COLOR = COLORS.lightSlateBlue;
+const MA_COLORS = [COLORS.orange, COLORS.indigo, COLORS.emerald, COLORS.amber];
+export const BB_COLOR = COLORS.blue;
 
 /** Build an SVG points string for a value series, skipping the null lookback. */
 function points(series: Series, scales: Scales): string {

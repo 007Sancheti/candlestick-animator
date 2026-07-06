@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — OTM = zero intrinsic (candlestick)</title>
+<title>candlecast — OTM = zero intrinsic (candlestick)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
@@ -15,8 +15,8 @@
 <script>
 // Row 4 — OTM call on a CANDLESTICK chart. Nifty candles stay BELOW the strike, so the
 // gap to the strike is empty (no value): INTRINSIC VALUE = 0. Mirror of the ITM chart.
-const C={up:'#34A260',down:'#F03A68',red:'#F03A68',redBand:'rgba(240,58,104,0.10)',
-         strike:'#7555CB',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)'};
+const C={up:'#16A34A',down:'#EF4444',red:'#EF4444',redBand:'rgba(239,68,68,0.10)',
+         strike:'#6366F1',dark:'#131722',sub:'#787b86',grid:'rgba(0,0,0,0.05)'};
 const FONT="'Sora',-apple-system,sans-serif";
 function lcg(s){s=s>>>0||1;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/0x100000000;};}
 const genR=lcg(4), rand=lcg(19);

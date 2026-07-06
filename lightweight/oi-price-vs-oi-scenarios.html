@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Price vs Open Interest scenarios (candles + OI volume)</title>
+<title>candlecast — Price vs Open Interest scenarios (candles + OI volume)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap" rel="stylesheet" />
 <style>
@@ -22,7 +22,7 @@
 
 const ctx = document.getElementById('c').getContext('2d');
 const FONT = "'Sora', -apple-system, sans-serif";
-const C = { bg:'#FFFFFF', up:'#34A260', down:'#F03A68', oiUp:'#16C079', oiDn:'#E8932A',
+const C = { bg:'#FFFFFF', up:'#16A34A', down:'#EF4444', oiUp:'#16C079', oiDn:'#E8932A',
             grid:'rgba(0,0,0,0.05)', panel:'#fbfbfc', border:'#e6e8eb', dark:'#131722', sub:'#787b86' };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const ease = t => 1 - Math.pow(1-clamp01(t), 3);

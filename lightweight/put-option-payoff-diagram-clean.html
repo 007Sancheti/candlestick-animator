@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>share.market — Long put payoff diagram (clean plate, no text)</title>
+<title>candlecast — Long put payoff diagram (clean plate, no text)</title>
 <style>
   html,body { margin:0; padding:0; background:#FFFFFF; }
   #wrap { width:1080px; height:1080px; position:relative; }
@@ -17,7 +17,7 @@
 // arrow + the up-left profit arrowhead only. Editors add all labels.
 
 const ctx = document.getElementById('c').getContext('2d');
-const C = { green:'#34A260', greenBright:'#16C079', red:'#F03A68', axis:'#d9dde1', zero:'#c6ccd2' };
+const C = { green:'#16A34A', greenBright:'#16C079', red:'#EF4444', axis:'#d9dde1', zero:'#c6ccd2' };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const ease = t => 1 - Math.pow(1-clamp01(t), 3);
 const lerp = (a,b,t) => a+(b-a)*t;

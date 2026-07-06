@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
-<title>share.market — Buyer vs Seller risk (clean plate)</title>
+<title>candlecast — Buyer vs Seller risk (clean plate)</title>
 <style>html,body{margin:0;padding:0;background:#FFFFFF}#wrap{width:1080px;height:1080px;position:relative}#c{width:1080px;height:1080px;display:block}</style>
 </head><body><div id="wrap"><canvas id="c" width="1080" height="1080"></canvas></div>
 <script>
 // CLEAN-PLATE of bs-risk-asymmetry — shared baseline + premium line; buyer loss capped at
 // the line (green floor), seller loss blows past it off the bottom. Geometry only, no text.
 const ctx=document.getElementById('c').getContext('2d');
-const C={bg:'#FFFFFF',green:'#16C079',red:'#F03A68',dark:'#131722',line:'rgba(0,0,0,0.18)',redT:'rgba(240,58,104,0.07)'};
+const C={bg:'#FFFFFF',green:'#16C079',red:'#EF4444',dark:'#131722',line:'rgba(0,0,0,0.18)',redT:'rgba(239,68,68,0.07)'};
 const clamp01=x=>Math.max(0,Math.min(1,x)), ease=t=>1-Math.pow(1-clamp01(t),3), A=(n,t,d)=>clamp01((n-t)/d), lerp=(a,b,t)=>a+(b-a)*t;
 function head(x,y,ang,col,hl){hl=hl||28;ctx.save();ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-hl*Math.cos(ang-0.4),y-hl*Math.sin(ang-0.4));ctx.lineTo(x-hl*Math.cos(ang+0.4),y-hl*Math.sin(ang+0.4));ctx.closePath();ctx.fill();ctx.restore();}
 const BASE=300,PREMY=440,BW=150,BX=330,SX=760,TOTAL_FRAMES=420;
